@@ -18,12 +18,15 @@ import type {
   AnivexaDesktopResponse,
   AnivexaRuntimeStatus,
 } from '@/types/anivexa';
+import {
+  REQUEST_CANCELLED_MESSAGE,
+  settleAnivexaDesktopRequest,
+} from './anivexa-request-cancellation.mts';
 
 const STARTUP_TIMEOUT_MS = 15_000;
 const MAX_PENDING_REQUESTS = 24;
 const MAX_DIAGNOSTIC_ENTRIES = 100;
 const REQUEST_ID_PATTERN = /^[0-9a-f-]{36}$/i;
-const REQUEST_CANCELLED_MESSAGE = 'Anivexa request cancelled.';
 
 interface PendingRequest {
   resolve: (response: AnivexaDesktopResponse) => void;
@@ -512,18 +515,9 @@ export function registerAnivexaIpc(
   ipcMain.handle('anivexa:request', (event, value: unknown) => {
     assertTrustedSender(event);
     const parsed = parseRequest(value);
-    return anivexaRuntime
-      .request(parsed.requestId, parsed.request)
-      .catch((error: unknown) => {
-        if (
-          error instanceof Error &&
-          error.message === REQUEST_CANCELLED_MESSAGE
-        ) {
-          // The renderer's AbortSignal owns cancellation; avoid rejecting invoke IPC.
-          return { status: 499, body: '' } satisfies AnivexaDesktopResponse;
-        }
-        throw error;
-      });
+    return settleAnivexaDesktopRequest(
+      anivexaRuntime.request(parsed.requestId, parsed.request),
+    );
   });
   ipcMain.on('anivexa:cancel', (event, requestId: unknown) => {
     try {
