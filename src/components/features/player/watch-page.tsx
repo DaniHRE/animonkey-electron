@@ -688,11 +688,9 @@ function WatchPageContent() {
                 </strong>
                 <span>
                   Idiomas de legenda:{' '}
-                  {playingServer.subtitleLanguages.length > 0
-                    ? playingServer.subtitleLanguages
-                        .map((language) => (language === 'en' ? 'EN' : 'PT-BR'))
-                        .join(' / ')
-                    : 'não informados pelo serviço'}
+                  {playingServer.subtitleLanguages
+                    .map((language) => (language === 'en' ? 'EN' : 'PT-BR'))
+                    .join(' / ')}
                 </span>
               </p>
             )}

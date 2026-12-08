@@ -1,4 +1,4 @@
-export const ANIVEXA_PROVIDER_FAILURE_IDS = [
+export const ANIVEXA_PROVIDER_IDS = [
   'anihq',
   'reanime',
   'anikoto',
@@ -11,13 +11,6 @@ export const ANIVEXA_PROVIDER_FAILURE_IDS = [
   'animedunya',
   'animeonsen',
   'anipm',
-] as const;
-
-export const ANIVEXA_PROVIDER_IDS = [
-  ...ANIVEXA_PROVIDER_FAILURE_IDS,
-  'animeheaven',
-  'mmani',
-  'animesalt',
 ] as const;
 
 // Keep historical provider slugs valid for persisted notifications and old feed entries.
@@ -34,16 +27,13 @@ export type AnivexaProviderId =
   | (typeof ANIVEXA_PROVIDER_IDS)[number]
   | (typeof LEGACY_ANIVEXA_PROVIDER_IDS)[number];
 
-export type AnivexaProviderFailureId =
-  (typeof ANIVEXA_PROVIDER_FAILURE_IDS)[number];
-
 export const PROVIDER_FAILURE_HTTP_STATUSES = [502, 503, 504] as const;
 
 export type ProviderFailureHttpStatus =
   (typeof PROVIDER_FAILURE_HTTP_STATUSES)[number];
 
 export interface ProviderFailureReportInput {
-  provider: AnivexaProviderFailureId;
+  provider: AnivexaProviderId;
   status: ProviderFailureHttpStatus;
   consentVersion: 'provider-failure-v1';
 }
@@ -55,12 +45,6 @@ export function isAnivexaProviderId(
     ANIVEXA_PROVIDER_IDS.some((provider) => provider === value) ||
     LEGACY_ANIVEXA_PROVIDER_IDS.some((provider) => provider === value)
   );
-}
-
-export function isAnivexaProviderFailureId(
-  value: unknown,
-): value is AnivexaProviderFailureId {
-  return ANIVEXA_PROVIDER_FAILURE_IDS.some((provider) => provider === value);
 }
 
 export function isProviderFailureHttpStatus(
@@ -75,7 +59,7 @@ export function isProviderFailureReportInput(
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const input = value as Record<string, unknown>;
   return (
-    isAnivexaProviderFailureId(input.provider) &&
+    isAnivexaProviderId(input.provider) &&
     isProviderFailureHttpStatus(input.status) &&
     input.consentVersion === 'provider-failure-v1'
   );
