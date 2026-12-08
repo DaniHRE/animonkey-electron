@@ -4,10 +4,11 @@ This page is the index for current project guidance and historical records.
 
 ## Release records
 
-- [1.3.0 release candidate](releases/1.3.0-candidate.md) — avatar refresh, Anivexa runtime update, validation record, and promotion gates.
-- [1.2.0 release candidate](releases/1.2.0-candidate.md) — notification feedback, refined header search, validation record, and promotion gates.
-- [1.1.0 release candidate](releases/1.1.0-candidate.md) — Windows x64 release validation and promotion record.
-- [1.0.3 release candidate](releases/1.0.3-candidate.md) — Windows x64 release validation and promotion record.
+- [1.3.1 release candidate](releases/1.3.1-candidate.md) — Anivexa runtime refresh, caption-backed MMani support, and reproducible Supabase setup changes.
+- [Published v1.3.0 release record](releases/1.3.0-candidate.md) — avatar refresh, Anivexa runtime update, validation record, and post-release owner confirmation.
+- [Published v1.2.0 release record](releases/1.2.0-candidate.md) — notification feedback, refined header search, validation record, and packaged-runtime evidence.
+- [Published v1.1.0 release record](releases/1.1.0-candidate.md) — Windows x64 release validation and promotion record.
+- [Published v1.0.3 release record](releases/1.0.3-candidate.md) — Windows x64 release validation and promotion record.
 - [1.0 release closeout](releases/1.0-checklist.md) — published v1.0.2, completed 1.0 gates, evidence, and known limitations.
 - [Original 1.0 roadmap](archive/1.0-roadmap.md) — historical plan, superseded by the completed release workflow.
 
@@ -32,7 +33,7 @@ Start from the latest `dev`, create a focused branch, and open a pull request ag
 
 ## Supabase
 
-- [Supabase deployment and project status](supabase-deployment.md) — connected-project audit, Supabase-backed features, deployment sequence, and current schema bootstrap limitations.
+- [Supabase deployment and project status](supabase-deployment.md) — connected-project audit, aligned migration history, Supabase-backed features, deployment sequence, and remaining bootstrap prerequisites.
 
 ## Technical debt
 

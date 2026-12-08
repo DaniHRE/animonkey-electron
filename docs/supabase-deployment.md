@@ -4,52 +4,39 @@ This document describes the Supabase services used by Animonkey Desktop, records
 
 The app-specific steps target a managed Supabase project. Running the Supabase platform itself on your own infrastructure is separate; use Supabase's official [Docker self-hosting guide](https://supabase.com/docs/guides/self-hosting/docker). The function and schema setup in this document has not been validated against a self-hosted stack.
 
-## Important: schema bootstrap is not yet self-contained
+## Migration history and bootstrap prerequisite
 
-The Supabase migrations in this repository are desktop and operational additions. They depend on Animonkey's existing account and library schema, including `next_auth.users`, `public.users`, `public.watch_later`, `public.episode_progress`, and `public.activity_feed`.
+The connected project and this repository now both contain 12 migrations. On 2026-12-03, the three missing baseline files were restored from the SQL statements recorded in the connected project's `supabase_migrations.schema_migrations` table. Four local filenames were changed to their applied remote versions after confirming their SQL matched the recorded statements. All 12 local versions, names, and SQL bodies now match the connected migration ledger.
 
-The connected project has three earlier schema migrations that are not present in this repository:
+This reconciliation changed local files only. No SQL was applied to the connected database, and `supabase db push` was not run.
 
-- `20261111155642_complete_animonkey_auth_sync_schema`
-- `20261111155851_allow_private_trigger_execution`
-- `20261111160004_combine_user_profile_select_policy`
+The recorded migration set is not self-contained for an empty Supabase project. The first recorded migration creates the `next_auth` schema but assumes that its adapter tables (`next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens`) already exist; it does not create those tables. The guarded `supabase/bootstrap/next_auth_schema.sql` file provides that prerequisite outside the migration ledger. The owner confirmed on 2026-12-08 that a clean Supabase setup succeeds. Documentation debt remains: capture the exact execution details and verification evidence from that setup so another project can reproduce it from this guide; this review did not independently replay the clean setup.
 
-The connected project's migration history also uses different version numbers from four local files:
-
-| Migration                  | Connected project version | Local filename version |
-| -------------------------- | ------------------------- | ---------------------- |
-| Anime ratings              | `20261111193934`          | `20261111201000`       |
-| Provider failure reporting | `20261124011402`          | `20261123231936`       |
-| Feedback intake            | `20261124011630`          | `20261123232000`       |
-| Anivexa provider health    | `20261124020952`          | `20261124020000`       |
-
-As a result, this checkout cannot currently bootstrap a blank Supabase project by itself, and its migration ledger does not line up with the connected project. Do not run `supabase db push` against the connected project from this checkout until the authoritative baseline SQL is restored and the migration history is reconciled.
-
-The Anivexa runtime update adds `anihq`, `pahenime`, and `anipm` to optional provider-failure reporting, and replaces `mkissa` and `senshi` in the provider-health monitor. On 2026-11-26, migration `20261126214547_update_anivexa_provider_allowlists.sql` was applied to the connected `animonkey` project as a targeted migration and recorded in its migration history. The two retired providers' latest health snapshots were removed, and the provider constraints were verified against the current runtime inventory. The `desktop-api` function was deployed as active version 11 with its existing gateway JWT setting preserved. The older baseline and migration-version mismatches listed above remain; do not run `supabase db push` until they are reconciled.
+The Anivexa runtime update adds `anihq`, `pahenime`, and `anipm` to optional provider-failure reporting, and replaces `mkissa` and `senshi` in the provider-health monitor. On 2026-11-26, migration `20261126214547_update_anivexa_provider_allowlists.sql` was applied to the connected `animonkey` project as a targeted migration and recorded in its migration history. The two retired providers' latest health snapshots were removed, and the provider constraints were verified against the current runtime inventory. The `desktop-api` function was deployed as active version 11 with its existing gateway JWT setting preserved. The migration files and connected history are now aligned; no database write was needed for that reconciliation.
 
 This is a deployment/reproducibility gap, not evidence that the connected project's current features are down. The project is active and the desktop API is active at version 11.
 
-The steps below document the required deployment order. A fully reproducible clean install still requires those baseline migrations and matching migration versions to be checked into the repository.
+The steps below document the required deployment order. The applied migration history is now represented locally, but a fully reproducible clean install still requires the bootstrap script and migrations to be applied and verified together in a disposable project.
 
 ## Current connected project
 
-Audited on 2026-11-26:
+Rechecked on 2026-12-03:
 
 - Project name: `animonkey`
 - Region: `sa-east-1` (São Paulo)
 - Project status: active and healthy
-- Organization plan: Free
+- Organization plan: Free (last checked 2026-11-26)
 - Database engine: PostgreSQL 17
 - Edge Functions: `desktop-api` is active at version 11, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
 
-The connected database records 12 migrations. This repository contains 9 migration files. The three missing baseline migrations and four historical version mismatches are listed above.
+The connected database records 12 migrations, and this repository contains the same 12 versions with matching SQL statements.
 
 ### Changes in the 1.1.0 Supabase scope
 
 The following Supabase-backed features are present in the connected project:
 
 - Provider failure reporting: a private, RLS-enabled table, a restricted submission RPC, and the 30-day cleanup job. No reports are stored currently.
-- Feedback intake: a private, RLS-enabled table, a consent/rate-limited submission RPC, and the 180-day cleanup job. No submissions are stored currently.
+- Feedback intake: a private, RLS-enabled table, a consent/rate-limited submission RPC, and the 180-day cleanup job. The 50-row read returned two submissions; both matched closed GitHub issues #9 and #10. No raw feedback text or account identifiers are recorded here.
 - Anivexa health: a private, RLS-enabled table with one current row per provider. The scheduled workflow updates these sanitized snapshots.
 - Remote notifications: a public-read, 4 KiB JSON bucket and an empty feed object at `v1/feed.json`. The bucket and object were provisioned; the feature has not published any messages.
 - Desktop API: active version 11, which includes the account API and the current feedback and provider-reporting endpoints.
@@ -73,8 +60,8 @@ AniList catalog requests, the embedded Anivexa playback runtime, offline library
 
 ### Database, scheduled jobs, and Storage state
 
-- The provider health table currently has 10 rows. The two snapshots for retired `mkissa` and `senshi` providers were removed by the 1.3.0 allowlist migration. The updated monitor will create snapshots for `anihq` and `pahenime` when it runs from the promoted default branch.
-- The feedback and provider failure report tables currently have no submissions.
+- The provider health table has one current row for each of the 12 providers. A read-only check on 2026-12-03 at 06:39 UTC found 4 healthy, 6 unavailable, and 2 indeterminate statuses. These are sample-monitor results, not provider-wide availability guarantees. The retired `mkissa` and `senshi` providers are absent; `anihq` and `pahenime` are present.
+- The feedback table contains two submissions; both match closed issues #9 and #10. The provider failure report table has no submissions (count: 0).
 - Both cleanup jobs are active: provider failure reports are retained for 30 days, and feedback records for 180 days.
 - The existing public `avatars` bucket is limited to image MIME types.
 - The `desktop-notifications` bucket is public-read, limited to JSON and 4,096 bytes per object. Its only object is `v1/feed.json` (89 bytes), with `Cache-Control: max-age=3600`. The feed is empty; no broadcast messages are published. There are no broad Storage object write policies.
@@ -91,7 +78,7 @@ Configure these in the repository that will run the workflows:
 | `SUPABASE_PROJECT_URL`          | Repository variable | Provider monitor and reviewed-feedback workflows.                                                                                 |
 | `SUPABASE_SECRET_API_KEY`       | Repository secret   | Server-side REST writes for the provider monitor and reviewed-feedback workflow. Never expose it to Vite, Electron, or a package. |
 
-The scheduled monitor runs at 00:00, 06:00, 12:00, and 18:00 UTC. GitHub only runs scheduled workflows from the repository's default branch. See [provider health monitoring](anivexa-provider-health-monitoring.md) and the [feedback-to-Issue workflow](feedback-issue-workflow.md) for the full procedures.
+The scheduled monitor runs at 00:00, 06:00, 12:00, and 18:00 UTC. On 2026-12-03, both the provider-monitor and reviewed-feedback workflows were present and active on the repository's default branch. GitHub only runs scheduled workflows from the repository's default branch; the feedback workflow remains manually dispatched. See [provider health monitoring](anivexa-provider-health-monitoring.md) and the [feedback-to-Issue workflow](feedback-issue-workflow.md) for the full procedures.
 
 ## Deployment sequence for an independent project
 
@@ -101,35 +88,38 @@ Create a project and keep its database password in a password manager. Use a cur
 
 Enable or confirm the extensions required by the migrations, including `pg_cron`, `pgcrypto`, and `uuid-ossp`, where not already available. The hosted project uses PostgreSQL 17.
 
-### 2. Restore the Animonkey baseline schema
+### 2. Provision the NextAuth adapter tables
 
-Before applying this repository's migrations, provision the existing Animonkey account and sync schema. At minimum, the baseline must provide the tables and contracts listed in the bootstrap warning above, including their required keys, RLS policies, triggers, and the `next_auth.uid()` function.
+For a brand-new, otherwise empty Supabase project, run [`supabase/bootstrap/next_auth_schema.sql`](../supabase/bootstrap/next_auth_schema.sql) once in the SQL Editor as `postgres`, before applying any migration. The script creates `next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens` from the live adapter schema. It fails closed if the project already has the `next_auth` or `private` schema, or any of the Animonkey account and activity tables. Do not run it against an existing project or to reconcile migration history.
 
-The authoritative SQL for the three baseline migrations is not included in this repository today. Obtain that SQL from the current Animonkey backend source before proceeding. Do not use a historical schema document as a substitute without verifying it against the current production schema.
+The bootstrap file is a prerequisite, not a migration, and does not create a CLI ledger entry. The first recorded migration creates the remaining public account, library, and activity tables together with their policies and trigger functions, but assumes the adapter tables already exist. The file was statically compared with the live `next_auth` columns, constraints, indexes, RLS flags, and grants. The owner confirmed on 2026-12-08 that the clean-project setup succeeds; documentation debt remains to capture the exact successful run and its verification evidence. This review did not independently repeat that setup.
 
 ### 3. Install the schema migrations
 
-After the baseline is present and the migration files have been reconciled:
+After the adapter tables are present and the project is linked:
 
 1. Authenticate the CLI with `supabase login`.
 2. Link the working copy to the new project with `supabase link --project-ref <project-ref>`.
-3. Compare the local and remote migration history with `supabase migration list --remote`.
+3. Compare the local and remote migration history with `supabase migration list --remote`; the checked-in files should match the 12 recorded versions.
 4. Preview pending changes using `supabase db push --dry-run --remote`.
 5. Review the preview, then apply with `supabase db push --remote`.
 
-The CLI tracks applied files in Supabase's migration history. When using SQL Editor to apply files manually, apply the baseline first and then these files in filename order:
+The CLI tracks applied files in Supabase's migration history. When using SQL Editor to apply files manually, provision the adapter tables first, then apply these migration files in version order:
 
-1. `20261111173501_desktop_auth_sessions_and_limits.sql`
-2. `20261111181828_desktop_sync_tombstones.sql`
-3. `20261111201000_desktop_anime_ratings.sql`
-4. `20261111222217_desktop_activity_started_watching_updates.sql`
-5. `20261111225606_desktop_activity_episode_completed.sql`
-6. `20261123231936_provider_failure_reporting.sql`
-7. `20261123232000_feedback_intake.sql`
-8. `20261124020000_anivexa_provider_health.sql`
-9. `20261126214547_update_anivexa_provider_allowlists.sql`
+1. `20261111155642_complete_animonkey_auth_sync_schema.sql`
+2. `20261111155851_allow_private_trigger_execution.sql`
+3. `20261111160004_combine_user_profile_select_policy.sql`
+4. `20261111173501_desktop_auth_sessions_and_limits.sql`
+5. `20261111181828_desktop_sync_tombstones.sql`
+6. `20261111193934_desktop_anime_ratings.sql`
+7. `20261111222217_desktop_activity_started_watching_updates.sql`
+8. `20261111225606_desktop_activity_episode_completed.sql`
+9. `20261124011402_provider_failure_reporting.sql`
+10. `20261124011630_feedback_intake.sql`
+11. `20261124020952_anivexa_provider_health.sql`
+12. `20261126214547_update_anivexa_provider_allowlists.sql`
 
-Manual SQL execution does not automatically add those files to the CLI migration ledger. After verifying that a migration's SQL has actually been applied, `supabase migration repair <version> --status applied --remote` can update its history record; it does not run the SQL. Do not use that command to add the four local version numbers to the connected project while its ledger records different versions. Reconcile the SQL and history first, then use `db push` later.
+Manual SQL execution does not automatically add those files to the CLI migration ledger. After verifying that a migration's SQL has actually been applied, `supabase migration repair <version> --status applied --remote` can update its history record; it does not run the SQL. Use repair only to record a migration that has already been applied, never as a substitute for applying or verifying its SQL.
 
 Never use `supabase db reset --remote` for production data. Use `supabase db reset` only with a disposable local development database.
 

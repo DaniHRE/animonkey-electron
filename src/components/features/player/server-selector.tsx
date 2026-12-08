@@ -35,6 +35,7 @@ function providerLabel(provider: string): string {
     animenosub: 'AnimeNoSub',
     pahenime: 'Pahenime',
     anipm: 'Ani.pm',
+    mmani: 'MMani',
     mkissa: 'MKissa',
   };
   const knownLabel = labels[provider.toLowerCase()];

@@ -72,6 +72,13 @@ Do not perform an unrelated repository-wide translation without explicit approva
 
 ## 4. GitFlow and Branch Protection
 
+### Branch and worktree lifecycle
+
+- Prefer the existing worktree. A request to create a branch does not by itself require a second filesystem worktree.
+- Create a separate worktree only when the user requests one or isolation is needed to preserve existing changes safely.
+- Track the exact path and branch of every task-created worktree. At task completion, stop task-owned processes, remove only that worktree, and delete its temporary local branch when it is no longer needed.
+- Do not leave task-created worktree folders or temporary branches behind. Never remove or alter pre-existing worktrees, branches, or user files as cleanup.
+
 ### Branch responsibilities
 
 | Branch | Purpose |
