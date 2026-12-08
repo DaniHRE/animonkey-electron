@@ -94,6 +94,56 @@ For a brand-new, otherwise empty Supabase project, run [`supabase/bootstrap/next
 
 The bootstrap file is a prerequisite, not a migration, and does not create a CLI ledger entry. The first recorded migration creates the remaining public account, library, and activity tables together with their policies and trigger functions, but assumes the adapter tables already exist. The file was statically compared with the live `next_auth` columns, constraints, indexes, RLS flags, and grants. The owner confirmed on 2026-12-08 that the clean-project setup succeeds; documentation debt remains to capture the exact successful run and its verification evidence. This review did not independently repeat that setup.
 
+#### Clean-project verification evidence
+
+The owner-confirmed run did not preserve a disposable project reference, CLI output, or query results. Do not close the documentation debt from that confirmation alone. On the next approved disposable-project run, record the UTC date, the non-production project reference, Supabase CLI version, PostgreSQL version, the bootstrap execution result, and the verification results below. Do not record database passwords, API keys, or other credentials.
+
+Before running the bootstrap, confirm the target is empty. The script enforces these preconditions itself; this read-only query provides a separate record:
+
+```sql
+SELECT
+  to_regnamespace('next_auth') IS NULL AS no_next_auth_schema,
+  to_regnamespace('private') IS NULL AS no_private_schema,
+  to_regclass('public.users') IS NULL AS no_users_table,
+  to_regclass('public.watch_later') IS NULL AS no_watch_later_table,
+  to_regclass('public.episode_progress') IS NULL AS no_episode_progress_table,
+  to_regclass('public.anime_ratings') IS NULL AS no_anime_ratings_table,
+  to_regclass('public.activity_feed') IS NULL AS no_activity_feed_table;
+```
+
+All columns should be `true`. Run [`supabase/bootstrap/next_auth_schema.sql`](../supabase/bootstrap/next_auth_schema.sql) once in the SQL Editor as `postgres`, then capture the results of these read-only checks:
+
+```sql
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'next_auth'
+  AND table_name IN ('users', 'accounts', 'sessions', 'verification_tokens')
+ORDER BY table_name;
+```
+
+This should return exactly four rows. Confirm all four tables have row-level security enabled:
+
+```sql
+SELECT tablename, rowsecurity
+FROM pg_tables
+WHERE schemaname = 'next_auth'
+ORDER BY tablename;
+```
+
+This should return exactly four rows with `rowsecurity = true`. Confirm the schema and table grants match the bootstrap policy:
+
+```sql
+SELECT
+  has_schema_privilege('anon', 'next_auth', 'USAGE') AS anon_schema_usage,
+  has_schema_privilege('authenticated', 'next_auth', 'USAGE') AS authenticated_schema_usage,
+  has_schema_privilege('service_role', 'next_auth', 'USAGE') AS service_role_schema_usage,
+  has_table_privilege('anon', 'next_auth.users', 'SELECT') AS anon_can_read_users,
+  has_table_privilege('authenticated', 'next_auth.users', 'SELECT') AS authenticated_can_read_users,
+  has_table_privilege('service_role', 'next_auth.users', 'SELECT') AS service_role_can_read_users;
+```
+
+Expected values are `false`, `true`, `true`, `false`, `false`, and `true`, respectively. After applying all 12 migrations to the disposable project, record `supabase migration list --remote` showing each checked-in version applied with no pending or unexpected versions. If applying SQL manually, separately record the successful SQL execution and only repair ledger entries after confirming their SQL was applied, as described above. Record which deployment smoke checks from section 8 passed; do not include credentials or personal data in the evidence.
+
 ### 3. Install the schema migrations
 
 After the adapter tables are present and the project is linked:
