@@ -267,7 +267,7 @@ This is an inventory, not an approved implementation plan. Estimates are relativ
 
 - Request date (Brasília): 2026-12-08.
 - Difficulty: Low.
-- Current state: Implemented. Notification categories wrap onto another row when the panel is too narrow, so the filters no longer create a horizontal scrollbar. All categories remain visible and usable.
+- Current state: Implemented in local `dev`. Static CSS inspection confirms that the filter row wraps and does not define horizontal scrolling. The requested visual behavior has not been verified in an app or browser runtime; keep that check pending.
 - Technical analysis: Keep the category controls in normal layout flow. Let the row use available width and wrap on narrow panels instead of introducing a horizontal scroll area or hiding filter choices. Preserve button focus indicators, hit targets, counts, and category filtering.
 
 ## Per-item branch and integration rule
