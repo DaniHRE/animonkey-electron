@@ -1,0 +1,7 @@
+{
+  "name": "anivexa-utility-process-test-harness",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "main.cjs"
+}
