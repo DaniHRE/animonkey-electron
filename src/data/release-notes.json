@@ -1,4 +1,40 @@
 {
+  "1.3.1": {
+    "eyebrow": "ATUALIZAÇÃO 1.3.1",
+    "title": "Legendas em inglês na fonte MMani.",
+    "summary": "O runtime Anivexa foi atualizado, e a fonte MMani pode oferecer legendas em inglês no formato VTT.",
+    "highlights": [
+      {
+        "icon": "play",
+        "title": "Legendas em inglês em VTT",
+        "description": "Quando disponíveis, as legendas em inglês da fonte MMani aparecem no player."
+      },
+      {
+        "icon": "discover",
+        "title": "Runtime Anivexa atualizado",
+        "description": "O aplicativo usa a revisão mais recente do runtime para consultar fontes compatíveis."
+      }
+    ],
+    "githubRelease": {
+      "summary": "Animonkey 1.3.1 updates the embedded Anivexa runtime and supports MMani's English WebVTT track through the existing player flow.",
+      "sections": [
+        {
+          "title": "Anivexa runtime",
+          "details": [
+            "Update the pinned Anivexa fork from `c9e0b72` to `8357ae7`.",
+            "The existing subtitle pipeline recognizes MMani's English WebVTT track when the provider returns it.",
+            "The player continues to list sources only when Brazilian Portuguese or English subtitle tracks are identified."
+          ]
+        },
+        {
+          "title": "Reproducible setup",
+          "details": [
+            "Include the locally reconciled Supabase bootstrap and migration files for reproducible project setup. This release does not apply migrations to the remote project or deploy Supabase functions."
+          ]
+        }
+      ]
+    }
+  },
   "1.3.0": {
     "eyebrow": "ATUALIZAÇÃO 1.3.0",
     "title": "Seu perfil atualizado na hora. Mais fontes para assistir.",

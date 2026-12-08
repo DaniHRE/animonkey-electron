@@ -4,6 +4,7 @@ This page is the index for current project guidance and historical records.
 
 ## Release records
 
+- [1.3.1 release candidate](releases/1.3.1-candidate.md) — Anivexa runtime refresh, caption-backed MMani support, and reproducible Supabase setup changes.
 - [Published v1.3.0 release record](releases/1.3.0-candidate.md) — avatar refresh, Anivexa runtime update, validation record, and post-release owner confirmation.
 - [Published v1.2.0 release record](releases/1.2.0-candidate.md) — notification feedback, refined header search, validation record, and packaged-runtime evidence.
 - [Published v1.1.0 release record](releases/1.1.0-candidate.md) — Windows x64 release validation and promotion record.
