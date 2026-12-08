@@ -155,6 +155,14 @@ git diff --check
 
 Do not overwrite unrelated work or stage files indiscriminately.
 
+### Branch and worktree cleanup
+
+- Reuse the current checkout and worktree by default. Do not create additional linked worktrees or temporary repository copies unless the user explicitly requests them or isolation is necessary to protect existing work.
+- Keep any task branch focused. After its authorized changes are integrated or explicitly abandoned, switch back to the appropriate shared branch and delete the local task branch. Delete a remote task branch only when the user has authorized that cleanup.
+- Do not leave task-created worktrees, temporary repository copies, or generated task files behind. Before removing one, verify it contains no uncommitted user changes or local data that must be preserved.
+- Do not remove pre-existing branches or worktrees, discard uncommitted changes, or delete ignored/generated files as part of cleanup without explicit user authorization. Report pre-existing dirty worktrees that are outside the task scope.
+- Before finishing, recheck the current branch, `git status --short`, `git diff --check`, and `git worktree list --porcelain`.
+
 Use Conventional Commits when commits are explicitly requested or authorized.
 
 Do not create commits automatically merely because an implementation is complete. When the user requests files or a proposal only, deliver the changes for review without committing.
