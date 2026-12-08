@@ -2,7 +2,7 @@
 
 ## Scope and source
 
-This backlog catalogs the 40 messages returned by the local Discord channel reader with the configured cutoff of 2026-11-21 03:00 UTC (2026-11-21 00:00 in Brasília). The requests come from the project's private testers Discord and are dated 2026-11-21, 2026-11-23, or 2026-11-24 in Brasília. Follow-up messages that expand one request are grouped into a single item; Discord message IDs are intentionally omitted. No earlier Discord messages were used.
+This backlog catalogs the 41 messages returned by the local Discord channel reader with the configured cutoff of 2026-11-21 03:00 UTC (2026-11-21 00:00 in Brasília). The requests come from the project's private testers Discord and are dated 2026-11-21, 2026-11-23, 2026-11-24, or 2026-12-08 in Brasília. Follow-up messages that expand one request are grouped into a single item; Discord message IDs are intentionally omitted. No earlier Discord messages were used.
 
 The reader returns attachment filenames, not attachment contents. The selected DISC-31 header image, DISC-32 debug-panel reference image, and DISC-35 search reference image were retrieved through the local read-only Discord configuration and reviewed for their selected requests. Other attachment content remains unreviewed.
 
@@ -262,6 +262,13 @@ This is an inventory, not an approved implementation plan. Estimates are relativ
 - Difficulty: Medium.
 - Current state: Shipped in Animonkey Desktop 1.2.0 as part of GitHub issue [#9](https://github.com/DaniHRE/animonkey-electron/issues/9), which is closed. User actions produce clear success, warning, or error toasts; action records remain in the local notification center until the user deletes them. The center presents separate action, system, anime/episode, and update categories in a floating panel. The release candidate received interaction and packaged-runtime smoke reviews; see the [1.2.0 release record](releases/1.2.0-candidate.md).
 - Technical analysis: Give meaningful user actions immediate, accessible feedback and preserve each action result in the local notification history. Distinguish action feedback from system notices, anime/episode alerts, and update alerts. Let users filter categories, mark entries read, and delete action history explicitly. Animate toast and panel transitions with Motion while respecting reduced-motion preferences. Keep native notification and remote-feed behavior independent.
+
+### DISC-37 — Remove the notification-filter scrollbar
+
+- Request date (Brasília): 2026-12-08.
+- Difficulty: Low.
+- Current state: Implemented. Notification categories wrap onto another row when the panel is too narrow, so the filters no longer create a horizontal scrollbar. All categories remain visible and usable.
+- Technical analysis: Keep the category controls in normal layout flow. Let the row use available width and wrap on narrow panels instead of introducing a horizontal scroll area or hiding filter choices. Preserve button focus indicators, hit targets, counts, and category filtering.
 
 ## Per-item branch and integration rule
 
