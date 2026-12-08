@@ -7,15 +7,15 @@ import type {
   EpisodeTimestamp,
 } from '@/types/player';
 import type {
-  AnivexaProviderId,
   AnivexaDesktopRequest,
   AnivexaDesktopResponse,
 } from '@/types/anivexa';
 import {
-  isAnivexaProviderId,
+  isAnivexaProviderFailureId,
   isProviderFailureHttpStatus,
   ANIVEXA_PROVIDER_IDS,
 } from '@/types/anivexa';
+import { isAnivexaInternalStreamUrl } from '@/lib/anivexa-stream-url.mjs';
 import { PROVIDER_FAILURE_REPORTING_PREFERENCE_KEY } from '@/lib/provider-failure-reporting';
 import { getPreference } from '@/services/cache/local-db';
 
@@ -25,6 +25,11 @@ const API_BASE = import.meta.env.DEV
 const DEFAULT_REQUEST_TIMEOUT_MS = 25_000;
 const EPISODE_INDEX_TIMEOUT_MS = 120_000;
 const PROVIDER_PRIORITY: string[] = [...ANIVEXA_PROVIDER_IDS];
+const PROVIDERS_WITH_UNCLASSIFIED_SUBTITLES = new Set([
+  'animeheaven',
+  'mmani',
+  'animesalt',
+]);
 
 class AnivexaHttpError extends Error {
   readonly status: number;
@@ -210,14 +215,17 @@ function getEpisodeIndex(animeId: string, signal?: AbortSignal) {
 }
 
 function queueProviderFailureReport(provider: string, status: number): void {
-  if (!isAnivexaProviderId(provider) || !isProviderFailureHttpStatus(status))
+  if (
+    !isAnivexaProviderFailureId(provider) ||
+    !isProviderFailureHttpStatus(status)
+  )
     return;
 
   void getPreference<unknown>(PROVIDER_FAILURE_REPORTING_PREFERENCE_KEY)
     .then(async (enabled) => {
       if (enabled !== true) return;
       await window.animonkey?.account.reportProviderFailure({
-        provider: provider as AnivexaProviderId,
+        provider,
         status,
         consentVersion: 'provider-failure-v1',
       });
@@ -441,7 +449,8 @@ export const AnivexaCatalog = {
             signal,
           );
           return (payload.streams ?? []).flatMap((stream, streamIndex) => {
-            if (!stream.url) return [];
+            if (!stream.url || isAnivexaInternalStreamUrl(stream.url))
+              return [];
             const presentation = subtitleType(
               stream.subtitleType ?? stream.server,
             );
@@ -451,7 +460,11 @@ export const AnivexaCatalog = {
               presentation !== 'hardsub',
             );
             const serverName = stream.server ?? `Fonte ${streamIndex + 1}`;
-            if (languages.length === 0) return [];
+            if (
+              languages.length === 0 &&
+              !PROVIDERS_WITH_UNCLASSIFIED_SUBTITLES.has(provider)
+            )
+              return [];
             return [
               {
                 id: `${provider}|${streamIndex}`,
@@ -505,9 +518,16 @@ export const AnivexaCatalog = {
         const streams = payload.streams ?? [];
         const stream = wanted
           ? streams[Number(wanted[1])]
-          : (streams.find((item) => item.url && item.isActive) ??
-            streams.find((item) => item.url));
-        if (!stream?.url) continue;
+          : (streams.find(
+              (item) =>
+                item.url &&
+                !isAnivexaInternalStreamUrl(item.url) &&
+                item.isActive,
+            ) ??
+            streams.find(
+              (item) => item.url && !isAnivexaInternalStreamUrl(item.url),
+            ));
+        if (!stream?.url || isAnivexaInternalStreamUrl(stream.url)) continue;
         const type = String(stream.type ?? '').toLowerCase();
         const isHls = type === 'hls' || /\.m3u8?(?:$|\?)/i.test(stream.url);
         const isDash = type === 'dash' || /\.mpd(?:$|\?)/i.test(stream.url);

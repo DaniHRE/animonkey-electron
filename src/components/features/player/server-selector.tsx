@@ -35,6 +35,9 @@ function providerLabel(provider: string): string {
     animenosub: 'AnimeNoSub',
     pahenime: 'Pahenime',
     anipm: 'Ani.pm',
+    animeheaven: 'AnimeHeaven',
+    mmani: 'MMani',
+    animesalt: 'AnimeSalt',
     mkissa: 'MKissa',
   };
   const knownLabel = labels[provider.toLowerCase()];
@@ -55,7 +58,6 @@ export function ServerSelector({
   const providerGroups = useMemo(() => {
     const groups = new Map<string, EpisodeServer[]>();
     for (const server of servers) {
-      if (server.subtitleLanguages.length === 0) continue;
       const group = groups.get(server.provider) ?? [];
       group.push(server);
       groups.set(server.provider, group);
@@ -84,7 +86,7 @@ export function ServerSelector({
   if (providerGroups.length === 0)
     return (
       <p className="watch-server-empty" role="status">
-        Nenhuma fonte com idioma identificado. Tente outro episódio ou carregue
+        Nenhuma fonte compatível encontrada. Tente outro episódio ou carregue
         novamente.
       </p>
     );
@@ -155,6 +157,11 @@ export function ServerSelector({
                         {language === 'pt-BR' ? 'PT-BR' : 'EN'}
                       </span>
                     ))}
+                    {server.subtitleLanguages.length === 0 && (
+                      <span className="watch-server-language is-unknown">
+                        Legendas não informadas
+                      </span>
+                    )}
                     {server.subtitlePresentation === 'embedded' && (
                       <span className="watch-server-language is-embedded">
                         H-SUB · EMBUTIDA
