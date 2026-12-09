@@ -43,6 +43,7 @@ function CaptionTrackSmoke() {
       const track = player.textTracks.selected;
       const canvas = document.querySelector('.JASSUB canvas');
       const bounds = canvas?.getBoundingClientRect();
+      const videoBounds = video.getBoundingClientRect();
       result.selectedLabel = track?.label ?? null;
       result.selectedMode = track?.mode ?? null;
       result.trackReadyState = track?.readyState ?? null;
@@ -54,6 +55,13 @@ function CaptionTrackSmoke() {
       result.canvasExists = Boolean(canvas);
       result.canvasWidth = bounds?.width ?? 0;
       result.canvasHeight = bounds?.height ?? 0;
+      result.canvasAligned = Boolean(
+        bounds &&
+        Math.abs(bounds.left - videoBounds.left) <= 1 &&
+        Math.abs(bounds.top - videoBounds.top) <= 1 &&
+        Math.abs(bounds.width - videoBounds.width) <= 1 &&
+        Math.abs(bounds.height - videoBounds.height) <= 1,
+      );
       if (canvas) {
         const pixels = canvas
           .getContext('2d')

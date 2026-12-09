@@ -109,6 +109,7 @@ test(
       assert.equal(result.status, 0, JSON.stringify(report));
       assert.ok(report.renderer.whitePixels > 50, JSON.stringify(report));
       assert.ok(report.renderer.redPixels > 50, JSON.stringify(report));
+      assert.equal(report.renderer.canvasAligned, true, JSON.stringify(report));
     } finally {
       rmSync(temporaryRoot, { force: true, recursive: true });
     }
