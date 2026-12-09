@@ -1,4 +1,33 @@
 {
+  "1.3.3": {
+    "eyebrow": "ATUALIZAÇÃO 1.3.3",
+    "title": "Filtros de notificações mais organizados.",
+    "summary": "Os filtros do painel de notificações agora se reorganizam em várias linhas quando necessário.",
+    "highlights": [
+      {
+        "icon": "discover",
+        "title": "Filtros sem rolagem horizontal",
+        "description": "As opções de notificação se ajustam ao espaço disponível no painel."
+      }
+    ],
+    "githubRelease": {
+      "summary": "Animonkey 1.3.3 improves notification-filter layout and packages the ASS/SSA renderer without standalone JASSUB license copies.",
+      "sections": [
+        {
+          "title": "Notification panel",
+          "details": [
+            "Allow notification filters to wrap into multiple rows instead of adding a horizontal scrollbar."
+          ]
+        },
+        {
+          "title": "Windows package",
+          "details": [
+            "Use the package cleanup merged to main so standalone JASSUB license-copy files are not included. The project's root license and Electron's Chromium notices remain intact."
+          ]
+        }
+      ]
+    }
+  },
   "1.3.2": {
     "eyebrow": "ATUALIZAÇÃO 1.3.2",
     "title": "Legendas ASS/SSA mais confiáveis.",
