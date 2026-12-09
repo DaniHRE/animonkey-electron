@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' animonkey-media:; media-src 'self' blob: animonkey-media:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ASS caption renderer smoke test</title>
+    <style>
+      html,
+      body,
+      #stage {
+        width: 640px;
+        height: 360px;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+
+      #stage {
+        position: relative;
+      }
+
+      video,
+      .JASSUB {
+        position: absolute !important;
+        inset: 0;
+        width: 640px !important;
+        height: 360px !important;
+      }
+
+      .JASSUB canvas {
+        width: 640px !important;
+        height: 360px !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><video muted playsinline></video></div>
+    <script type="module" src="./renderer.js"></script>
+  </body>
+</html>

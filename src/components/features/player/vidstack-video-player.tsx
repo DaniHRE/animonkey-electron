@@ -20,6 +20,7 @@ import type {
   EpisodeTimestamp,
 } from '@/types/player';
 import { createMediaProxyUrl } from '@/lib/media-proxy';
+import { createASSRenderer } from '@/lib/player/ass-renderer';
 import { resolvePlaybackSource } from '@/lib/player-source-resolver';
 import {
   filterSubtitles,
@@ -207,6 +208,10 @@ export function VidstackVideoPlayer({
     () => filterSubtitles(sources?.subtitles ?? []),
     [sources?.subtitles],
   );
+  const hasAssSubtitles = subtitles.some((track) => {
+    const format = getSubtitleFormat(track);
+    return format === 'ass' || format === 'ssa';
+  });
   const defaultSubtitle = subtitles.find(
     (track) => normalizeSubtitleLanguage(track.lang ?? '') === 'pt-BR',
   );
@@ -344,6 +349,16 @@ export function VidstackVideoPlayer({
       ? 'Carregando vídeo…'
       : null;
   const showOverlay = loading || mediaLoading || Boolean(playerError);
+
+  useEffect(() => {
+    if (!canMountPlayer || !hasAssSubtitles) return;
+    const player = playerRef.current;
+    if (!player) return;
+
+    const renderer = createASSRenderer();
+    player.textRenderers.add(renderer);
+    return () => player.textRenderers.remove(renderer);
+  }, [canMountPlayer, hasAssSubtitles, playbackKey]);
 
   return (
     <div
