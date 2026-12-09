@@ -6,30 +6,30 @@ The app-specific steps target a managed Supabase project. Running the Supabase p
 
 ## Migration history and bootstrap prerequisite
 
-The connected project and this repository now both contain 12 migrations. On 2026-12-03, the three missing baseline files were restored from the SQL statements recorded in the connected project's `supabase_migrations.schema_migrations` table. Four local filenames were changed to their applied remote versions after confirming their SQL matched the recorded statements. All 12 local versions, names, and SQL bodies now match the connected migration ledger.
+The connected project and this repository both contain 12 migrations. Reconciliation commit `927e4d2` restored the three previously missing baseline files from the SQL statements recorded in the connected project's `supabase_migrations.schema_migrations` table and changed four local filenames to their applied remote versions. A read-only comparison on 2026-12-09 confirmed that the 12 unique remote version/name pairs match the 12 local migration filenames. On 2026-12-08, remote statement arrays and local SQL files also produced matching hashes after whitespace and semicolon normalization; this check does not claim byte-for-byte identity.
 
-This reconciliation changed local files only. No SQL was applied to the connected database, and `supabase db push` was not run.
+The reconciliation changed local files only. No SQL was applied to the connected production database, and `supabase db push` was not run. The migration ledger is aligned; this was verified separately from the clean-project bootstrap.
 
-The recorded migration set is not self-contained for an empty Supabase project. The first recorded migration creates the `next_auth` schema but assumes that its adapter tables (`next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens`) already exist; it does not create those tables. The guarded `supabase/bootstrap/next_auth_schema.sql` file provides that prerequisite outside the migration ledger. The owner confirmed on 2026-12-08 that a clean Supabase setup succeeds. Documentation debt remains: capture the exact execution details and verification evidence from that setup so another project can reproduce it from this guide; this review did not independently replay the clean setup.
+The recorded migration set is not self-contained for an empty Supabase project. The first recorded migration creates the `next_auth` schema but assumes that its adapter tables (`next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens`) already exist; it does not create those tables. The guarded `supabase/bootstrap/next_auth_schema.sql` file provides that prerequisite outside the migration ledger. A clean-project bootstrap was completed and documented below on 2026-12-09; the earlier documentation gap is closed for that run. The QA project's current status lookup reports `INACTIVE`, and a fresh SQL recheck could not be completed. No attempt was made to restore or modify that project, so the recorded successful run is historical evidence rather than a claim that the QA project remains available.
 
 The Anivexa runtime update adds `anihq`, `pahenime`, and `anipm` to optional provider-failure reporting, and replaces `mkissa` and `senshi` in the provider-health monitor. On 2026-11-26, migration `20261126214547_update_anivexa_provider_allowlists.sql` was applied to the connected `animonkey` project as a targeted migration and recorded in its migration history. The two retired providers' latest health snapshots were removed, and the provider constraints were verified against the current runtime inventory. The `desktop-api` function was deployed as active version 11 with its existing gateway JWT setting preserved. The migration files and connected history are now aligned; no database write was needed for that reconciliation.
 
-This is a deployment/reproducibility gap, not evidence that the connected project's current features are down. The project is active and the desktop API is active at version 11.
+The clean-project bootstrap evidence does not cover deployment of project-specific features. Data API exposure, Storage setup, deployment to a separate project, and account/application smoke tests remain separate setup work. Their absence is not evidence that the connected production project's current features are down.
 
-The steps below document the required deployment order. The applied migration history is now represented locally, but a fully reproducible clean install still requires the bootstrap script and migrations to be applied and verified together in a disposable project.
+The steps below document the required deployment order. The bootstrap script and migrations were applied and verified together on the separate QA project; the current status limitation is recorded in the verified-run section.
 
 ## Current connected project
 
-Rechecked on 2026-12-03:
+Read-only project, migration-ledger, and Edge Function checks on 2026-12-09:
 
 - Project name: `animonkey`
 - Region: `sa-east-1` (São Paulo)
 - Project status: active and healthy
 - Organization plan: Free (last checked 2026-11-26)
-- Database engine: PostgreSQL 17
+- Database engine: PostgreSQL `17.11.0.003` (PostgreSQL 17)
 - Edge Functions: `desktop-api` is active at version 11, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
 
-The connected database records 12 migrations, and this repository contains the same 12 versions with matching SQL statements.
+The connected database records 12 unique migrations, and all 12 remote version/name pairs match the local migration filenames. No database write was performed during these checks.
 
 ### Changes in the 1.1.0 Supabase scope
 
@@ -92,7 +92,69 @@ Enable or confirm the extensions required by the migrations, including `pg_cron`
 
 For a brand-new, otherwise empty Supabase project, run [`supabase/bootstrap/next_auth_schema.sql`](../supabase/bootstrap/next_auth_schema.sql) once in the SQL Editor as `postgres`, before applying any migration. The script creates `next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens` from the live adapter schema. It fails closed if the project already has the `next_auth` or `private` schema, or any of the Animonkey account and activity tables. Do not run it against an existing project or to reconcile migration history.
 
-The bootstrap file is a prerequisite, not a migration, and does not create a CLI ledger entry. The first recorded migration creates the remaining public account, library, and activity tables together with their policies and trigger functions, but assumes the adapter tables already exist. The file was statically compared with the live `next_auth` columns, constraints, indexes, RLS flags, and grants. The owner confirmed on 2026-12-08 that the clean-project setup succeeds; documentation debt remains to capture the exact successful run and its verification evidence. This review did not independently repeat that setup.
+The bootstrap file is a prerequisite, not a migration, and does not create a CLI ledger entry. The first recorded migration creates the remaining public account, library, and activity tables together with their policies and trigger functions, but assumes the adapter tables already exist. The file was statically compared with the live `next_auth` columns, constraints, indexes, RLS flags, and grants. A clean-project run was completed and revalidated on the disposable QA project below; it did not change the production project.
+
+#### Verified clean-project run
+
+The bootstrap was executed on 2026-12-09 UTC against a new disposable project created for this test:
+
+- **Project:** `animonkey-bootstrap-qa` (`eepumxbvajwlavaxqyqf`), `sa-east-1`; created at `2026-12-09 00:23 UTC`.
+- **Database:** PostgreSQL `17.12` (`170012`). The bootstrap SQL ran as `postgres` through the connected Supabase MCP SQL interface. The 12 checked-in migrations were applied through the MCP SQL/migration tools; the ledger was repaired only after their SQL had succeeded.
+- **CLI:** Supabase CLI was not installed on the workstation and was not used for this run. `supabase db push` was not run. The MCP migration-list result was used to verify the remote history against the local migration filenames.
+- **Adapter tables:** Exactly `accounts`, `sessions`, `users`, and `verification_tokens` exist in `next_auth`; all four have RLS enabled. No adapter rows were created.
+- **Grants:** `anon` has no `next_auth` schema usage or `users` select; `authenticated` has schema usage but no `users` select; `service_role` has schema usage and `users` select.
+- **Migrations:** The remote ledger contains all 12 local version/name pairs, without missing, duplicate, or unexpected entries.
+- **Database prerequisites:** `pg_cron`, `pgcrypto`, and `uuid-ossp` are installed. The `desktop-feedback-retention` (`17 3 * * *`) and `desktop-provider-failure-retention` (`37 3 * * *`) jobs are active.
+- **Scope:** No Edge Function was deployed, no Storage bucket or Data API setting was changed, no account/application smoke test was run, and no production project was written.
+- **Current status:** A Supabase project lookup on 2026-12-09 reported this QA project as `INACTIVE`. A fresh SQL recheck did not complete, and no restore, reactivation, or database write was attempted. This does not change the historical results recorded for the successful bootstrap run.
+
+The read-only queries below can be used to verify another disposable run. Do not record database passwords, API keys, or other credentials.
+
+Before running the bootstrap, confirm the target is empty. The script enforces these preconditions itself; this read-only query provides a separate record:
+
+```sql
+SELECT
+  to_regnamespace('next_auth') IS NULL AS no_next_auth_schema,
+  to_regnamespace('private') IS NULL AS no_private_schema,
+  to_regclass('public.users') IS NULL AS no_users_table,
+  to_regclass('public.watch_later') IS NULL AS no_watch_later_table,
+  to_regclass('public.episode_progress') IS NULL AS no_episode_progress_table,
+  to_regclass('public.anime_ratings') IS NULL AS no_anime_ratings_table,
+  to_regclass('public.activity_feed') IS NULL AS no_activity_feed_table;
+```
+
+All columns should be `true`. Run [`supabase/bootstrap/next_auth_schema.sql`](../supabase/bootstrap/next_auth_schema.sql) once in the SQL Editor as `postgres`, then capture the results of these read-only checks:
+
+```sql
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'next_auth'
+  AND table_name IN ('users', 'accounts', 'sessions', 'verification_tokens')
+ORDER BY table_name;
+```
+
+This should return exactly four rows. Confirm all four tables have row-level security enabled:
+
+```sql
+SELECT tablename, rowsecurity
+FROM pg_tables
+WHERE schemaname = 'next_auth'
+ORDER BY tablename;
+```
+
+This should return exactly four rows with `rowsecurity = true`. Confirm the schema and table grants match the bootstrap policy:
+
+```sql
+SELECT
+  has_schema_privilege('anon', 'next_auth', 'USAGE') AS anon_schema_usage,
+  has_schema_privilege('authenticated', 'next_auth', 'USAGE') AS authenticated_schema_usage,
+  has_schema_privilege('service_role', 'next_auth', 'USAGE') AS service_role_schema_usage,
+  has_table_privilege('anon', 'next_auth.users', 'SELECT') AS anon_can_read_users,
+  has_table_privilege('authenticated', 'next_auth.users', 'SELECT') AS authenticated_can_read_users,
+  has_table_privilege('service_role', 'next_auth.users', 'SELECT') AS service_role_can_read_users;
+```
+
+Expected values are `false`, `true`, `true`, `false`, `false`, and `true`, respectively. After applying all 12 migrations to the disposable project, record `supabase migration list --remote` showing each checked-in version applied with no pending or unexpected versions. If applying SQL manually, separately record the successful SQL execution and only repair ledger entries after confirming their SQL was applied, as described above. Record which deployment smoke checks from section 8 passed; do not include credentials or personal data in the evidence.
 
 ### 3. Install the schema migrations
 

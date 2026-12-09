@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Anivexa IPC cancellation test</title>
+  </head>
+  <body>
+    <script src="./request-helper.js"></script>
+    <script>
+      void (async () => {
+        const requestId = '11111111-1111-4111-8111-111111111111';
+        const nextRequestId = '22222222-2222-4222-8222-222222222222';
+        const controller = new AbortController();
+        const reason = new DOMException('The route changed.', 'AbortError');
+        const anivexa = window.animonkey?.anivexa;
+        let bridgeResponse;
+
+        if (!anivexa || !window.AnivexaRequestHarness) {
+          throw new Error('The real preload bridge was not exposed.');
+        }
+
+        const bridge = {
+          request(request, receivedRequestId) {
+            bridgeResponse = anivexa.request(request, receivedRequestId);
+            return bridgeResponse;
+          },
+          cancel(receivedRequestId) {
+            return anivexa.cancel(receivedRequestId);
+          },
+        };
+
+        const rendererRequest =
+          window.AnivexaRequestHarness.requestAnivexaDesktop(
+            bridge,
+            '/episodes/123',
+            controller.signal,
+            () => requestId,
+          );
+        setTimeout(() => controller.abort(reason), 100);
+
+        let cancellationReasonPreserved = false;
+        try {
+          await rendererRequest;
+        } catch (error) {
+          cancellationReasonPreserved = error === reason;
+        }
+
+        const cancelledResponse = await bridgeResponse;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const nextResponse = await anivexa.request(
+          { kind: 'episodes', animeId: '456' },
+          nextRequestId,
+        );
+
+        window.__anivexaCancellationResult = {
+          ok:
+            cancellationReasonPreserved &&
+            cancelledResponse.status === 499 &&
+            cancelledResponse.body === '' &&
+            nextResponse.status === 200 &&
+            nextResponse.body === '{"ok":true}',
+          cancellationReasonPreserved,
+          cancelledResponse,
+          nextResponse,
+        };
+      })().catch((error) => {
+        window.__anivexaCancellationResult = {
+          ok: false,
+          failure: error instanceof Error ? error.message : 'renderer-failed',
+        };
+      });
+    </script>
+  </body>
+</html>

@@ -8,7 +8,6 @@ import type {
 } from '@/types/player';
 import type {
   AnivexaProviderId,
-  AnivexaDesktopRequest,
   AnivexaDesktopResponse,
 } from '@/types/anivexa';
 import {
@@ -18,6 +17,7 @@ import {
 } from '@/types/anivexa';
 import { PROVIDER_FAILURE_REPORTING_PREFERENCE_KEY } from '@/lib/provider-failure-reporting';
 import { getPreference } from '@/services/cache/local-db';
+import { requestAnivexaDesktop } from './anivexa-desktop-request.mts';
 
 const API_BASE = import.meta.env.DEV
   ? (import.meta.env.VITE_ANIVEXA_API_URL ?? '').replace(/\/$/, '')
@@ -74,57 +74,13 @@ interface StreamPayload {
   outro?: unknown;
 }
 
-function desktopRequest(path: string): AnivexaDesktopRequest {
-  const url = new URL(path, 'http://anivexa.internal');
-  const episodeMatch = /^\/episodes\/(\d+)$/.exec(url.pathname);
-  if (episodeMatch) return { kind: 'episodes', animeId: episodeMatch[1] };
-
-  const watchMatch = /^\/watch\/([^/]+)\/(\d+)\/(sub|dub)\/([^/]+)$/.exec(
-    url.pathname,
-  );
-  if (!watchMatch) throw new Error('Rota Anivexa inválida.');
-  let provider: string;
-  let episodeId: string;
-  try {
-    provider = decodeURIComponent(watchMatch[1]);
-    episodeId = decodeURIComponent(watchMatch[4]);
-  } catch {
-    throw new Error('Rota Anivexa inválida.');
-  }
-  return {
-    kind: 'watch',
-    provider,
-    animeId: watchMatch[2],
-    audio: watchMatch[3] as 'sub' | 'dub',
-    episodeId,
-  };
-}
-
 async function requestDesktop(
   path: string,
   signal: AbortSignal,
 ): Promise<AnivexaDesktopResponse> {
   const bridge = window.animonkey?.anivexa;
   if (!bridge) throw new Error('A Anivexa local não está disponível.');
-  if (signal.aborted) throw signal.reason;
-
-  const requestId = crypto.randomUUID();
-  let abortHandler: (() => void) | undefined;
-  const abortPromise = new Promise<never>((_resolve, reject) => {
-    abortHandler = () => {
-      bridge.cancel(requestId);
-      reject(signal.reason);
-    };
-    signal.addEventListener('abort', abortHandler, { once: true });
-  });
-  try {
-    return await Promise.race([
-      bridge.request(desktopRequest(path), requestId),
-      abortPromise,
-    ]);
-  } finally {
-    if (abortHandler) signal.removeEventListener('abort', abortHandler);
-  }
+  return requestAnivexaDesktop(bridge, path, signal);
 }
 
 function inferRefererFromEmbed(
