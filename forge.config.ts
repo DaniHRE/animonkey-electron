@@ -35,6 +35,8 @@ const config: ForgeConfig = {
     extraResource: [
       'anivexa-runtime',
       path.resolve('LICENSE'),
+      path.resolve('THIRD-PARTY-NOTICES.md'),
+      'licenses',
       'src/assets/brand/animonkey-app-icon.png',
     ],
     win32metadata: {

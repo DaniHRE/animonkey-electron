@@ -37,6 +37,9 @@ importers:
       hls.js:
         specifier: ^1.7.3
         version: 1.7.3
+      jassub:
+        specifier: 1.8.8
+        version: 1.8.8
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -4599,6 +4602,13 @@ packages:
         integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==,
       }
 
+  jassub@1.8.8:
+    resolution:
+      {
+        integrity: sha512-Vtw27Z0/hN2Tm2Qs4HAR+eONwwSD5ULo/hisPvmiaW9Ya6aFCt7esvWQSZy6nvBASbRyKmpghgeioIPqXGHA0Q==,
+      }
+    deprecated: jassub 2.x is faster and more accurate, with hardware-accelerated multi-threaded rendering, correct color space and anamorphic support, local and online fonts, TypeScript types, better documented backwards compatibility, and more features and fixes. Pre-2.0 versions are unmaintained; upgrade with `npm i jassub@latest`.
+
   jest-worker@27.5.1:
     resolution:
       {
@@ -5876,6 +5886,12 @@ packages:
     resolution:
       {
         integrity: sha512-5l4VyZR86LZ/lDxZTR6jqL8AFE2S0IFLMP26AbjsLVADxHdhB/c0GUsH+y39UfCi3dzz8OlQuPmnaJOMoDHQBA==,
+      }
+
+  rvfc-polyfill@1.0.8:
+    resolution:
+      {
+        integrity: sha512-uA+0wwTkZ4OT8v45pfDfH+7Yq8mY6MvNngiF5Sq6VBgjJsvsfgt7Q18cyZqZjfAhW9rhkgXPX0cW0R9uw7yElA==,
       }
 
   safe-buffer@5.2.1:
@@ -9941,6 +9957,10 @@ snapshots:
 
   isexe@2.0.0: {}
 
+  jassub@1.8.8:
+    dependencies:
+      rvfc-polyfill: 1.0.8
+
   jest-worker@27.5.1:
     dependencies:
       '@types/node': 26.2.0
@@ -10681,6 +10701,8 @@ snapshots:
   run-parallel@1.2.0:
     dependencies:
       queue-microtask: 1.2.3
+
+  rvfc-polyfill@1.0.8: {}
 
   safe-buffer@5.2.1: {}
 
