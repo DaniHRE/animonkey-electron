@@ -6,30 +6,30 @@ The app-specific steps target a managed Supabase project. Running the Supabase p
 
 ## Migration history and bootstrap prerequisite
 
-The connected project and this repository both contain 12 migrations. Reconciliation commit `927e4d2` restored the three previously missing baseline files from the SQL statements recorded in the connected project's `supabase_migrations.schema_migrations` table and changed four local filenames to their applied remote versions. A read-only recheck on 2026-12-08 confirmed that all 12 version/name pairs match. The remote statement arrays and local SQL files also produced matching hashes after whitespace and semicolon normalization; this check does not claim byte-for-byte identity.
+The connected project and this repository both contain 12 migrations. Reconciliation commit `927e4d2` restored the three previously missing baseline files from the SQL statements recorded in the connected project's `supabase_migrations.schema_migrations` table and changed four local filenames to their applied remote versions. A read-only comparison on 2026-12-09 confirmed that the 12 unique remote version/name pairs match the 12 local migration filenames. On 2026-12-08, remote statement arrays and local SQL files also produced matching hashes after whitespace and semicolon normalization; this check does not claim byte-for-byte identity.
 
-The reconciliation changed local files only. No SQL was applied to the connected database, and `supabase db push` was not run. Matching the current ledger does not complete the separate clean-bootstrap verification task.
+The reconciliation changed local files only. No SQL was applied to the connected production database, and `supabase db push` was not run. The migration ledger is aligned; this was verified separately from the clean-project bootstrap.
 
-The recorded migration set is not self-contained for an empty Supabase project. The first recorded migration creates the `next_auth` schema but assumes that its adapter tables (`next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens`) already exist; it does not create those tables. The guarded `supabase/bootstrap/next_auth_schema.sql` file provides that prerequisite outside the migration ledger. The owner confirmed on 2026-12-08 that a clean Supabase setup succeeds, but the exact execution details and verification evidence were not captured. This review could not independently replay the setup because the Supabase CLI and Docker were unavailable in the local environment. Keep this documentation debt open until a disposable empty project is bootstrapped from the recorded steps and its results are documented here.
+The recorded migration set is not self-contained for an empty Supabase project. The first recorded migration creates the `next_auth` schema but assumes that its adapter tables (`next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens`) already exist; it does not create those tables. The guarded `supabase/bootstrap/next_auth_schema.sql` file provides that prerequisite outside the migration ledger. A clean-project bootstrap was completed and documented below on 2026-12-09; the earlier documentation gap is closed for that run. The QA project's current status lookup reports `INACTIVE`, and a fresh SQL recheck could not be completed. No attempt was made to restore or modify that project, so the recorded successful run is historical evidence rather than a claim that the QA project remains available.
 
 The Anivexa runtime update adds `anihq`, `pahenime`, and `anipm` to optional provider-failure reporting, and replaces `mkissa` and `senshi` in the provider-health monitor. On 2026-11-26, migration `20261126214547_update_anivexa_provider_allowlists.sql` was applied to the connected `animonkey` project as a targeted migration and recorded in its migration history. The two retired providers' latest health snapshots were removed, and the provider constraints were verified against the current runtime inventory. The `desktop-api` function was deployed as active version 11 with its existing gateway JWT setting preserved. The migration files and connected history are now aligned; no database write was needed for that reconciliation.
 
-This is a deployment/reproducibility gap, not evidence that the connected project's current features are down. The project is active and the desktop API is active at version 11.
+The clean-project bootstrap evidence does not cover deployment of project-specific features. Data API exposure, Storage setup, deployment to a separate project, and account/application smoke tests remain separate setup work. Their absence is not evidence that the connected production project's current features are down.
 
-The steps below document the required deployment order. The applied migration history is now represented locally, but a fully reproducible clean install still requires the bootstrap script and migrations to be applied and verified together in a disposable project.
+The steps below document the required deployment order. The bootstrap script and migrations were applied and verified together on the separate QA project; the current status limitation is recorded in the verified-run section.
 
 ## Current connected project
 
-Rechecked on 2026-12-03:
+Read-only project, migration-ledger, and Edge Function checks on 2026-12-09:
 
 - Project name: `animonkey`
 - Region: `sa-east-1` (São Paulo)
 - Project status: active and healthy
 - Organization plan: Free (last checked 2026-11-26)
-- Database engine: PostgreSQL 17
+- Database engine: PostgreSQL `17.11.0.003` (PostgreSQL 17)
 - Edge Functions: `desktop-api` is active at version 11, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
 
-The connected database records 12 migrations, and this repository contains the same 12 versions with matching SQL statements.
+The connected database records 12 unique migrations, and all 12 remote version/name pairs match the local migration filenames. No database write was performed during these checks.
 
 ### Changes in the 1.1.0 Supabase scope
 
@@ -106,6 +106,7 @@ The bootstrap was executed on 2026-12-09 UTC against a new disposable project cr
 - **Migrations:** The remote ledger contains all 12 local version/name pairs, without missing, duplicate, or unexpected entries.
 - **Database prerequisites:** `pg_cron`, `pgcrypto`, and `uuid-ossp` are installed. The `desktop-feedback-retention` (`17 3 * * *`) and `desktop-provider-failure-retention` (`37 3 * * *`) jobs are active.
 - **Scope:** No Edge Function was deployed, no Storage bucket or Data API setting was changed, no account/application smoke test was run, and no production project was written.
+- **Current status:** A Supabase project lookup on 2026-12-09 reported this QA project as `INACTIVE`. A fresh SQL recheck did not complete, and no restore, reactivation, or database write was attempted. This does not change the historical results recorded for the successful bootstrap run.
 
 The read-only queries below can be used to verify another disposable run. Do not record database passwords, API keys, or other credentials.
 
