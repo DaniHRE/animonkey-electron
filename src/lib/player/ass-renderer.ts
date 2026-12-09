@@ -33,6 +33,19 @@ async function loadJASSUB(): Promise<LibASSModule> {
         useLocalFonts: false,
       });
       this.#video = video;
+
+      // Vidstack's media provider is a flex container. JASSUB inserts this
+      // wrapper after the video; leaving it in the flex flow moves the canvas
+      // outside the video surface. Keep it as an overlay in the provider.
+      const canvasLayer = this._canvas.parentElement;
+      if (canvasLayer && video.parentElement) {
+        canvasLayer.style.position = 'absolute';
+        canvasLayer.style.inset = '0';
+        canvasLayer.style.width = '100%';
+        canvasLayer.style.height = '100%';
+        canvasLayer.style.pointerEvents = 'none';
+        this.resize();
+      }
     }
 
     setCurrentTime(time: number): void;
