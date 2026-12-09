@@ -92,11 +92,22 @@ Enable or confirm the extensions required by the migrations, including `pg_cron`
 
 For a brand-new, otherwise empty Supabase project, run [`supabase/bootstrap/next_auth_schema.sql`](../supabase/bootstrap/next_auth_schema.sql) once in the SQL Editor as `postgres`, before applying any migration. The script creates `next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens` from the live adapter schema. It fails closed if the project already has the `next_auth` or `private` schema, or any of the Animonkey account and activity tables. Do not run it against an existing project or to reconcile migration history.
 
-The bootstrap file is a prerequisite, not a migration, and does not create a CLI ledger entry. The first recorded migration creates the remaining public account, library, and activity tables together with their policies and trigger functions, but assumes the adapter tables already exist. The file was statically compared with the live `next_auth` columns, constraints, indexes, RLS flags, and grants. The owner confirmed on 2026-12-08 that the clean-project setup succeeds; documentation debt remains to capture the exact successful run and its verification evidence. This review did not independently repeat that setup.
+The bootstrap file is a prerequisite, not a migration, and does not create a CLI ledger entry. The first recorded migration creates the remaining public account, library, and activity tables together with their policies and trigger functions, but assumes the adapter tables already exist. The file was statically compared with the live `next_auth` columns, constraints, indexes, RLS flags, and grants. A clean-project run was completed and revalidated on the disposable QA project below; it did not change the production project.
 
-#### Clean-project verification evidence
+#### Verified clean-project run
 
-The owner-confirmed run did not preserve a disposable project reference, CLI output, or query results. Do not close the documentation debt from that confirmation alone. On the next approved disposable-project run, record the UTC date, the non-production project reference, Supabase CLI version, PostgreSQL version, the bootstrap execution result, and the verification results below. Do not record database passwords, API keys, or other credentials.
+The bootstrap was executed on 2026-12-09 UTC against a new disposable project created for this test:
+
+- **Project:** `animonkey-bootstrap-qa` (`eepumxbvajwlavaxqyqf`), `sa-east-1`; created at `2026-12-09 00:23 UTC`.
+- **Database:** PostgreSQL `17.12` (`170012`). The bootstrap SQL ran as `postgres` through the connected Supabase MCP SQL interface. The 12 checked-in migrations were applied through the MCP SQL/migration tools; the ledger was repaired only after their SQL had succeeded.
+- **CLI:** Supabase CLI was not installed on the workstation and was not used for this run. `supabase db push` was not run. The MCP migration-list result was used to verify the remote history against the local migration filenames.
+- **Adapter tables:** Exactly `accounts`, `sessions`, `users`, and `verification_tokens` exist in `next_auth`; all four have RLS enabled. No adapter rows were created.
+- **Grants:** `anon` has no `next_auth` schema usage or `users` select; `authenticated` has schema usage but no `users` select; `service_role` has schema usage and `users` select.
+- **Migrations:** The remote ledger contains all 12 local version/name pairs, without missing, duplicate, or unexpected entries.
+- **Database prerequisites:** `pg_cron`, `pgcrypto`, and `uuid-ossp` are installed. The `desktop-feedback-retention` (`17 3 * * *`) and `desktop-provider-failure-retention` (`37 3 * * *`) jobs are active.
+- **Scope:** No Edge Function was deployed, no Storage bucket or Data API setting was changed, no account/application smoke test was run, and no production project was written.
+
+The read-only queries below can be used to verify another disposable run. Do not record database passwords, API keys, or other credentials.
 
 Before running the bootstrap, confirm the target is empty. The script enforces these preconditions itself; this read-only query provides a separate record:
 
