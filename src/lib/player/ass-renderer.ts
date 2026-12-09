@@ -64,5 +64,8 @@ export function createASSRenderer(): LibASSTextRenderer {
     availableFonts: { 'liberation sans': assDefaultFontUrl },
     fallbackFont: 'liberation sans',
     useLocalFonts: false,
+    // Keep the subtitle canvas on the DOM thread so Electron composites it
+    // with Vidstack's video surface.
+    offscreenRender: false,
   });
 }
