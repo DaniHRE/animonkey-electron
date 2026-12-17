@@ -17,6 +17,7 @@ interface AnimeEpisodeListProps {
   animeId: string;
   episodes: AnimeEpisode[];
   loading: boolean;
+  refreshing?: boolean;
   error: string | null;
   onRetry: () => void;
 }
@@ -25,6 +26,7 @@ export function AnimeEpisodeList({
   animeId,
   episodes,
   loading,
+  refreshing = false,
   error,
   onRetry,
 }: AnimeEpisodeListProps) {
@@ -69,6 +71,11 @@ export function AnimeEpisodeList({
         viewMode={viewMode}
         onViewModeChange={changeViewMode}
       />
+      {refreshing && (
+        <p role="status" className="text-xs text-white/45">
+          Atualizando a lista de episódios…
+        </p>
+      )}
       {loading ? (
         <div
           className="space-y-2"

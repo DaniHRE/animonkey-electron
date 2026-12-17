@@ -2,6 +2,7 @@ import { getSubtitleFormat, normalizeSubtitleLanguage } from '@/lib/subtitle';
 import type {
   AnimeEpisode,
   EpisodeServer,
+  EpisodeServersProgress,
   EpisodeSources,
   EpisodeSubtitle,
   EpisodeTimestamp,
@@ -24,7 +25,23 @@ const API_BASE = import.meta.env.DEV
   : '';
 const DEFAULT_REQUEST_TIMEOUT_MS = 25_000;
 const EPISODE_INDEX_TIMEOUT_MS = 120_000;
+const EPISODE_INDEX_CACHE_TTL_MS = 2 * 60 * 1000;
+const EPISODE_INDEX_CACHE_MAX_ENTRIES = 32;
 const PROVIDER_PRIORITY: string[] = [...ANIVEXA_PROVIDER_IDS];
+
+interface EpisodeIndexCacheEntry {
+  index: EpisodeIndex;
+  expiresAt: number;
+}
+
+interface PendingEpisodeIndex {
+  controller: AbortController;
+  consumers: number;
+  promise: Promise<EpisodeIndex>;
+}
+
+const episodeIndexCache = new Map<string, EpisodeIndexCacheEntry>();
+const pendingEpisodeIndexes = new Map<string, PendingEpisodeIndex>();
 
 class AnivexaHttpError extends Error {
   readonly status: number;
@@ -158,11 +175,85 @@ async function getJson<T>(
 }
 
 function getEpisodeIndex(animeId: string, signal?: AbortSignal) {
-  return getJson<EpisodeIndex>(
-    `/episodes/${encodeURIComponent(animeId)}`,
-    signal,
-    EPISODE_INDEX_TIMEOUT_MS,
-  );
+  if (signal?.aborted) return Promise.reject(signal.reason);
+
+  const cached = episodeIndexCache.get(animeId);
+  if (cached && cached.expiresAt > Date.now()) {
+    episodeIndexCache.delete(animeId);
+    episodeIndexCache.set(animeId, cached);
+    return Promise.resolve(cached.index);
+  }
+  if (cached) episodeIndexCache.delete(animeId);
+
+  let pending = pendingEpisodeIndexes.get(animeId);
+  if (!pending) {
+    const controller = new AbortController();
+    const promise = getJson<EpisodeIndex>(
+      `/episodes/${encodeURIComponent(animeId)}`,
+      controller.signal,
+      EPISODE_INDEX_TIMEOUT_MS,
+    );
+    pending = { controller, consumers: 0, promise };
+    pendingEpisodeIndexes.set(animeId, pending);
+    const activeRequest = pending;
+    void promise
+      .then(
+        (index) => {
+          episodeIndexCache.delete(animeId);
+          episodeIndexCache.set(animeId, {
+            index,
+            expiresAt: Date.now() + EPISODE_INDEX_CACHE_TTL_MS,
+          });
+          while (episodeIndexCache.size > EPISODE_INDEX_CACHE_MAX_ENTRIES) {
+            const oldest = episodeIndexCache.keys().next().value;
+            if (oldest === undefined) break;
+            episodeIndexCache.delete(oldest);
+          }
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (pendingEpisodeIndexes.get(animeId) === activeRequest) {
+          pendingEpisodeIndexes.delete(animeId);
+        }
+      });
+  }
+
+  const activeRequest = pending;
+  activeRequest.consumers += 1;
+  return new Promise<EpisodeIndex>((resolve, reject) => {
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      signal?.removeEventListener('abort', onAbort);
+      activeRequest.consumers -= 1;
+      if (
+        activeRequest.consumers === 0 &&
+        pendingEpisodeIndexes.get(animeId) === activeRequest
+      ) {
+        activeRequest.controller.abort();
+      }
+    };
+    const onAbort = () => {
+      release();
+      reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    activeRequest.promise.then(
+      (index) => {
+        if (released) return;
+        release();
+        resolve(index);
+      },
+      (error: unknown) => {
+        if (released) return;
+        release();
+        reject(error);
+      },
+    );
+  });
 }
 
 function queueProviderFailureReport(provider: string, status: number): void {
@@ -385,50 +476,77 @@ export const AnivexaCatalog = {
   async servers(
     episodeId: string,
     signal?: AbortSignal,
+    onProgress?: (progress: EpisodeServersProgress) => void,
   ): Promise<EpisodeServer[]> {
+    const startedAt = performance.now();
     const { animeId, audio, number } = parseEpisodeId(episodeId);
     const index = await getEpisodeIndex(animeId, signal);
     const candidates = matchingEpisodes(index, audio, number);
-    const resolved = await Promise.all(
-      candidates.map(async ({ provider, episode }) => {
+    const results: EpisodeServer[][] = candidates.map(() => []);
+    let completedProviders = 0;
+    onProgress?.({
+      servers: [],
+      completedProviders,
+      totalProviders: candidates.length,
+      elapsedMs: Math.round(performance.now() - startedAt),
+    });
+
+    await Promise.all(
+      candidates.map(async ({ provider, episode }, candidateIndex) => {
         try {
           const payload = await getJson<StreamPayload>(
             watchPath(provider, animeId, audio, episode, number),
             signal,
           );
-          return (payload.streams ?? []).flatMap((stream, streamIndex) => {
-            if (!stream.url) return [];
-            const presentation = subtitleType(
-              stream.subtitleType ?? stream.server,
-            );
-            const languages = supportedLanguages(
-              payload,
-              stream,
-              presentation !== 'hardsub',
-            );
-            const serverName = stream.server ?? `Fonte ${streamIndex + 1}`;
-            if (languages.length === 0) return [];
-            return [
-              {
-                id: `${provider}|${streamIndex}`,
-                provider,
-                serverName,
-                subtitleLanguages: languages,
-                ...(presentation === 'hardsub'
-                  ? { subtitlePresentation: 'embedded' as const }
-                  : languages.length
-                    ? { subtitlePresentation: 'tracks' as const }
-                    : {}),
-                subtitleType: presentation,
-              },
-            ];
+          results[candidateIndex] = (payload.streams ?? []).flatMap(
+            (stream, streamIndex) => {
+              if (!stream.url) return [];
+              const presentation = subtitleType(
+                stream.subtitleType ?? stream.server,
+              );
+              const languages = supportedLanguages(
+                payload,
+                stream,
+                presentation !== 'hardsub',
+              );
+              const serverName = stream.server ?? `Fonte ${streamIndex + 1}`;
+              if (languages.length === 0) return [];
+              return [
+                {
+                  id: `${provider}|${streamIndex}`,
+                  provider,
+                  serverName,
+                  subtitleLanguages: languages,
+                  ...(presentation === 'hardsub'
+                    ? { subtitlePresentation: 'embedded' as const }
+                    : languages.length
+                      ? { subtitlePresentation: 'tracks' as const }
+                      : {}),
+                  subtitleType: presentation,
+                },
+              ];
+            },
+          );
+        } catch (cause) {
+          if (signal?.aborted) throw signal.reason ?? cause;
+          results[candidateIndex] = [];
+        } finally {
+          completedProviders += 1;
+          onProgress?.({
+            servers: results
+              .flat()
+              .sort(
+                (first, second) =>
+                  subtitlePriority(first) - subtitlePriority(second),
+              ),
+            completedProviders,
+            totalProviders: candidates.length,
+            elapsedMs: Math.round(performance.now() - startedAt),
           });
-        } catch {
-          return [];
         }
       }),
     );
-    return resolved
+    return results
       .flat()
       .sort(
         (first, second) => subtitlePriority(first) - subtitlePriority(second),

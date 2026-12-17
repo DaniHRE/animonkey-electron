@@ -5,6 +5,7 @@ import {
   ArrowDownUp,
   ArrowLeft,
   ArrowRight,
+  Database,
   Eye,
   EyeOff,
   ExternalLink,
@@ -97,6 +98,114 @@ function episodeHasId(episode: AnimeEpisode, episodeId: string): boolean {
   );
 }
 
+function WatchInfoSkeleton({
+  message,
+  announce = true,
+  aggregation = false,
+}: {
+  message: string;
+  announce?: boolean;
+  aggregation?: boolean;
+}) {
+  return (
+    <div
+      className="watch-page__info-card watch-info-skeleton"
+      role={announce ? 'status' : undefined}
+      aria-label={
+        announce
+          ? aggregation
+            ? `${message}. Consultando provedores e preparando o cache; a primeira coleta pode levar mais tempo.`
+            : message
+          : undefined
+      }
+    >
+      <div className="watch-page__poster-stage" aria-hidden="true">
+        <div className="watch-page__poster watch-skeleton" />
+      </div>
+      <div className="watch-page__summary-copy" aria-hidden="true">
+        {aggregation && (
+          <div className="watch-aggregation-visual">
+            <span className="watch-aggregation-visual__sources">
+              <span />
+              <span />
+              <span />
+            </span>
+            <span className="watch-aggregation-visual__track">
+              <span />
+            </span>
+            <span className="watch-aggregation-visual__cache">
+              <Database size={15} aria-hidden="true" />
+            </span>
+          </div>
+        )}
+        <span className="watch-info-skeleton__message">{message}</span>
+        {aggregation && (
+          <span className="watch-info-skeleton__detail">
+            Consultando provedores e preparando o cache. Essa primeira coleta
+            pode levar mais tempo.
+          </span>
+        )}
+        <span className="watch-skeleton watch-info-skeleton__title" />
+        <span className="watch-skeleton watch-info-skeleton__subtitle" />
+        <div className="watch-info-skeleton__pills">
+          <span className="watch-skeleton" />
+          <span className="watch-skeleton" />
+        </div>
+        <span className="watch-skeleton watch-info-skeleton__description" />
+      </div>
+    </div>
+  );
+}
+
+function EpisodeListSkeleton() {
+  return (
+    <div className="watch-page__episode-list" aria-hidden="true">
+      {Array.from({ length: 8 }, (_, index) => (
+        <div key={index} className="watch-episode-skeleton" aria-hidden="true">
+          <span className="watch-skeleton watch-episode-skeleton__thumbnail" />
+          <span className="watch-episode-skeleton__copy">
+            <span className="watch-skeleton watch-episode-skeleton__title" />
+            <span className="watch-skeleton watch-episode-skeleton__detail" />
+            <span className="watch-skeleton watch-episode-skeleton__detail is-short" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WatchPageLoadingSkeleton() {
+  return (
+    <div
+      className="watch-page"
+      role="status"
+      aria-label="Carregando anime, episódios e player"
+      aria-busy="true"
+    >
+      <div className="watch-page__layout">
+        <aside className="watch-page__info">
+          <WatchInfoSkeleton
+            message="Carregando informações do anime…"
+            announce={false}
+          />
+        </aside>
+        <section className="watch-page__center" aria-label="Reprodução">
+          <div className="watch-skeleton watch-page-skeleton__breadcrumb" />
+          <div className="watch-player-skeleton" aria-hidden="true">
+            <span>Preparando o player…</span>
+          </div>
+        </section>
+        <aside className="watch-page__episodes" aria-label="Episódios">
+          <div className="watch-page__episodes-header">
+            <h2>Episódios</h2>
+          </div>
+          <EpisodeListSkeleton />
+        </aside>
+      </div>
+    </div>
+  );
+}
+
 export function WatchPage() {
   const { id } = watchRoute.useParams();
   return <WatchPageContent key={id} />;
@@ -180,7 +289,21 @@ function WatchPageContent() {
     ...animeQueries.servers(currentEpisodeId),
     enabled: Boolean(currentEpisodeId),
   });
-  const servers = useMemo(() => serversQuery.data ?? [], [serversQuery.data]);
+  const serverProgressQuery = useQuery({
+    queryKey: animeQueryKeys.serverProgress(currentEpisodeId),
+    queryFn: async () => ({
+      servers: [],
+      completedProviders: 0,
+      totalProviders: 0,
+      elapsedMs: 0,
+    }),
+    enabled: false,
+    gcTime: 5 * 60 * 1000,
+  });
+  const servers = useMemo(
+    () => serversQuery.data ?? serverProgressQuery.data?.servers ?? [],
+    [serverProgressQuery.data?.servers, serversQuery.data],
+  );
   const currentEpisodeDisplayIndex = filteredEpisodes.findIndex((episode) =>
     episodeHasId(episode, currentEpisodeId),
   );
@@ -224,7 +347,8 @@ function WatchPageContent() {
   }, [currentEpisodeId, navigate, requestedEpisodeId]);
 
   useEffect(() => {
-    if (!currentEpisodeId || !serversQuery.data) return;
+    if (!currentEpisodeId || (!servers.length && !serversQuery.isSuccess))
+      return;
     const currentSelection = usePlaybackSessionStore.getState().selection;
     const selectedServerId =
       currentSelection?.episodeId === currentEpisodeId &&
@@ -236,8 +360,10 @@ function WatchPageContent() {
   }, [
     clearSelection,
     currentEpisodeId,
+    serverProgressQuery.data,
     selectServer,
     servers,
+    serversQuery.isSuccess,
     serversQuery.data,
   ]);
 
@@ -308,8 +434,7 @@ function WatchPageContent() {
     });
   };
 
-  if (animeQuery.isPending)
-    return <div className="h-96 animate-pulse rounded-2xl bg-white/[0.035]" />;
+  if (animeQuery.isPending) return <WatchPageLoadingSkeleton />;
   if (!anime)
     return (
       <div
@@ -331,7 +456,6 @@ function WatchPageContent() {
     );
   const title = resolveAnimeTitle(anime.title, titleLanguage);
   const poster = getAnimeImage(anime);
-  const catalogReady = episodesQuery.isSuccess;
   const subbedEpisodeCount = episodes.filter(
     (episode) => episode.isSubbed,
   ).length;
@@ -339,7 +463,9 @@ function WatchPageContent() {
     (episode) => episode.isDubbed,
   ).length;
   const loadingEpisodes = episodesQuery.isPending;
-  const loadingServers = Boolean(currentEpisodeId) && serversQuery.isPending;
+  const loadingServerDiscovery =
+    Boolean(currentEpisodeId) && serversQuery.isFetching;
+  const loadingServers = loadingServerDiscovery && servers.length === 0;
   const loadingSources = Boolean(activeServerId) && sourcesQuery.isPending;
   const pageStart = episodePage * PLAYER_EPISODE_PAGE_SIZE + 1;
   const pageEnd = Math.min(
@@ -390,131 +516,141 @@ function WatchPageContent() {
   const preferredAudio: 'sub' | 'dub' =
     episodeAudioFilter === 'all' ? currentEpisodeAudio : episodeAudioFilter;
   return (
-    <div className={`watch-page ${theater ? 'is-theater' : ''}`}>
+    <div
+      className={`watch-page ${theater ? 'is-theater' : ''}`}
+      aria-busy={loadingEpisodes}
+    >
       <div className="watch-page__layout">
         <aside className="watch-page__info">
-          <div className="watch-page__info-card">
-            <div className="watch-page__poster-stage">
-              {poster && (
-                <div
-                  aria-hidden="true"
-                  className="watch-page__poster-glow"
-                  style={{
-                    backgroundImage: `linear-gradient(180deg, rgb(8 10 12 / 12%), #080a0c 96%), url("${poster}")`,
-                  }}
-                />
-              )}
-              {poster ? (
-                <img
-                  src={poster}
-                  alt={`Pôster de ${title}`}
-                  className="watch-page__poster"
-                />
-              ) : (
-                <div className="watch-page__poster-placeholder">Animonkey</div>
-              )}
-            </div>
-            <div className="watch-page__summary-copy">
-              <h1 className="watch-page__anime-title">{title}</h1>
-              {anime.title.native && anime.title.native !== title && (
-                <p className="watch-page__native-title">{anime.title.native}</p>
-              )}
-              <div
-                className="watch-page__availability"
-                aria-label="Disponibilidade"
-              >
-                {catalogReady ? (
-                  <>
-                    {subbedEpisodeCount > 0 && (
-                      <span>
-                        <Captions size={12} aria-hidden="true" />
-                        SUB {subbedEpisodeCount}
-                      </span>
-                    )}
-                    {dubbedEpisodeCount > 0 && (
-                      <span>
-                        <Mic size={12} aria-hidden="true" />
-                        DUB {dubbedEpisodeCount}
-                      </span>
-                    )}
-                  </>
+          {loadingEpisodes ? (
+            <WatchInfoSkeleton
+              message="Agregação inicial de episódios"
+              aggregation
+            />
+          ) : (
+            <div className="watch-page__info-card">
+              <div className="watch-page__poster-stage">
+                {poster && (
+                  <div
+                    aria-hidden="true"
+                    className="watch-page__poster-glow"
+                    style={{
+                      backgroundImage: `linear-gradient(180deg, rgb(8 10 12 / 12%), #080a0c 96%), url("${poster}")`,
+                    }}
+                  />
+                )}
+                {poster ? (
+                  <img
+                    src={poster}
+                    alt={`Pôster de ${title}`}
+                    className="watch-page__poster"
+                  />
                 ) : (
-                  anime.totalEpisodes !== undefined && (
-                    <span>{anime.totalEpisodes} episódios</span>
-                  )
-                )}
-                {anime.status && (
-                  <span className="is-status">
-                    {ANIME_STATUS_LABELS[anime.status] ??
-                      anime.status.replaceAll('_', ' ')}
-                  </span>
+                  <div className="watch-page__poster-placeholder">
+                    Animonkey
+                  </div>
                 )}
               </div>
-              <div className="watch-page__metadata">
-                {anime.type && <span>{anime.type}</span>}
-                {anime.season && (
-                  <span>
-                    {ANIME_SEASON_LABELS[anime.season] ?? anime.season}
-                    {anime.releaseDate ? ` ${anime.releaseDate}` : ''}
-                  </span>
-                )}
-                {anime.duration !== undefined && (
-                  <span>{anime.duration} min</span>
-                )}
-              </div>
-              {anime.genres.length > 0 && (
-                <div className="watch-page__genres" aria-label="Gêneros">
-                  {anime.genres.slice(0, 8).map((genre) => (
-                    <span key={genre}>{GENRE_LABELS[genre] ?? genre}</span>
-                  ))}
-                </div>
-              )}
-              {anime.description && (
-                <div
-                  className="watch-page__description-box"
-                  role="region"
-                  aria-label={`Sinopse de ${title}`}
-                  tabIndex={0}
-                >
-                  <p className="watch-page__description">
-                    {stripHtml(anime.description)}
+              <div className="watch-page__summary-copy">
+                <h1 className="watch-page__anime-title">{title}</h1>
+                {anime.title.native && anime.title.native !== title && (
+                  <p className="watch-page__native-title">
+                    {anime.title.native}
                   </p>
+                )}
+                <div
+                  className="watch-page__availability"
+                  aria-label="Disponibilidade"
+                >
+                  {episodes.length > 0 ? (
+                    <>
+                      {subbedEpisodeCount > 0 && (
+                        <span>
+                          <Captions size={12} aria-hidden="true" />
+                          SUB {subbedEpisodeCount}
+                        </span>
+                      )}
+                      {dubbedEpisodeCount > 0 && (
+                        <span>
+                          <Mic size={12} aria-hidden="true" />
+                          DUB {dubbedEpisodeCount}
+                        </span>
+                      )}
+                    </>
+                  ) : null}
+                  {anime.status && (
+                    <span className="is-status">
+                      {ANIME_STATUS_LABELS[anime.status] ??
+                        anime.status.replaceAll('_', ' ')}
+                    </span>
+                  )}
                 </div>
-              )}
-              {anime.rating !== undefined && (
+                <div className="watch-page__metadata">
+                  {anime.type && <span>{anime.type}</span>}
+                  {anime.season && (
+                    <span>
+                      {ANIME_SEASON_LABELS[anime.season] ?? anime.season}
+                      {anime.releaseDate ? ` ${anime.releaseDate}` : ''}
+                    </span>
+                  )}
+                  {anime.duration !== undefined && (
+                    <span>{anime.duration} min</span>
+                  )}
+                </div>
+                {anime.genres.length > 0 && (
+                  <div className="watch-page__genres" aria-label="Gêneros">
+                    {anime.genres.slice(0, 8).map((genre) => (
+                      <span key={genre}>{GENRE_LABELS[genre] ?? genre}</span>
+                    ))}
+                  </div>
+                )}
+                {anime.description && (
+                  <div
+                    className="watch-page__description-box"
+                    role="region"
+                    aria-label={`Sinopse de ${title}`}
+                    tabIndex={0}
+                  >
+                    <p className="watch-page__description">
+                      {stripHtml(anime.description)}
+                    </p>
+                  </div>
+                )}
+                {anime.rating !== undefined && (
+                  <a
+                    href={`https://anilist.co/anime/${anime.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="watch-page__rating"
+                    aria-label={`Nota AniList ${anime.rating.toFixed(1)} de 10${anime.ratingCount === undefined ? '' : `, ${anime.ratingCount.toLocaleString('pt-BR')} votos`}`}
+                  >
+                    <Star size={14} fill="currentColor" aria-hidden="true" />
+                    <strong>{anime.rating.toFixed(1)}</strong>
+                    {anime.ratingCount !== undefined && (
+                      <span>
+                        · {anime.ratingCount.toLocaleString('pt-BR')} votos
+                      </span>
+                    )}
+                  </a>
+                )}
                 <a
                   href={`https://anilist.co/anime/${anime.id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="watch-page__rating"
-                  aria-label={`Nota AniList ${anime.rating.toFixed(1)} de 10${anime.ratingCount === undefined ? '' : `, ${anime.ratingCount.toLocaleString('pt-BR')} votos`}`}
+                  className="watch-page__anilist-link"
                 >
-                  <Star size={14} fill="currentColor" aria-hidden="true" />
-                  <strong>{anime.rating.toFixed(1)}</strong>
-                  {anime.ratingCount !== undefined && (
-                    <span>
-                      · {anime.ratingCount.toLocaleString('pt-BR')} votos
-                    </span>
-                  )}
+                  Ver no AniList <ExternalLink size={13} />
                 </a>
-              )}
-              <a
-                href={`https://anilist.co/anime/${anime.id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="watch-page__anilist-link"
-              >
-                Ver no AniList <ExternalLink size={13} />
-              </a>
-              <Link
-                className="watch-page__details-link"
-                to="/anime/$id"
-                params={{ id: anime.id }}
-              >
-                Ver detalhes <ArrowRight size={15} />
-              </Link>
+                <Link
+                  className="watch-page__details-link"
+                  to="/anime/$id"
+                  params={{ id: anime.id }}
+                >
+                  Ver detalhes <ArrowRight size={15} />
+                </Link>
+              </div>
             </div>
-          </div>
+          )}
           {isConfirmedFinalEpisode ? (
             <section
               className="watch-finale"
@@ -592,7 +728,7 @@ function WatchPageContent() {
               loading={loadingEpisodes || loadingServers || loadingSources}
               loadingLabel={
                 loadingEpisodes
-                  ? 'Carregando episódios…'
+                  ? 'Agregando episódios dos provedores…'
                   : loadingServers
                     ? 'Buscando servidores…'
                     : sourcesQuery.isFetching && sources
@@ -680,6 +816,27 @@ function WatchPageContent() {
               <span>Fontes de reprodução</span>
               {loadingSources && <span role="status">Carregando…</span>}
             </div>
+            {loadingServerDiscovery && (
+              <div className="watch-server-progress" role="status">
+                <span>
+                  {serverProgressQuery.data?.totalProviders
+                    ? `Buscando servidores… ${serverProgressQuery.data.completedProviders}/${serverProgressQuery.data.totalProviders} · ${serverProgressQuery.data.elapsedMs} ms`
+                    : 'Preparando a busca de servidores…'}
+                </span>
+                <span className="watch-loading-meter" aria-hidden="true">
+                  <span
+                    className={`watch-loading-meter__fill${serverProgressQuery.data?.totalProviders ? '' : ' is-indeterminate'}`}
+                    style={
+                      serverProgressQuery.data?.totalProviders
+                        ? {
+                            width: `${Math.round((serverProgressQuery.data.completedProviders / serverProgressQuery.data.totalProviders) * 100)}%`,
+                          }
+                        : undefined
+                    }
+                  />
+                </span>
+              </div>
+            )}
             {playingServer && (
               <p className="watch-playing-source" role="status">
                 {loadingSources ? 'Preparando' : 'Fonte selecionada'}:{' '}
@@ -697,6 +854,7 @@ function WatchPageContent() {
             <ServerSelector
               servers={currentServerState.servers}
               activeId={activeServerId}
+              loading={loadingServerDiscovery}
               disabled={loadingSources}
               onSelect={(serverId) => selectServer(currentEpisodeId, serverId)}
             />
@@ -706,90 +864,103 @@ function WatchPageContent() {
         <aside className="watch-page__episodes" aria-label="Episódios">
           <div className="watch-page__episodes-header">
             <h2>
-              Episódios <span>{filteredEpisodes.length}</span>
+              Episódios
+              {episodes.length > 0 && <span>{filteredEpisodes.length}</span>}
             </h2>
-            <div className="watch-page__header-controls">
-              {(['all', 'sub', 'dub'] as const).map((filter) => (
+            {episodes.length > 0 && (
+              <div className="watch-page__header-controls">
+                {(['all', 'sub', 'dub'] as const).map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    aria-pressed={episodeAudioFilter === filter}
+                    onClick={() => {
+                      setEpisodeAudioFilter(filter);
+                      setManualEpisodePage(null);
+                    }}
+                    className={episodeAudioFilter === filter ? 'is-active' : ''}
+                  >
+                    {filter === 'all' ? 'Todos' : filter.toUpperCase()}
+                  </button>
+                ))}
+                <span
+                  className="watch-page__control-divider"
+                  aria-hidden="true"
+                />
                 <button
-                  key={filter}
                   type="button"
-                  aria-pressed={episodeAudioFilter === filter}
-                  onClick={() => {
-                    setEpisodeAudioFilter(filter);
+                  aria-label="Visualização em lista"
+                  aria-pressed={episodeViewMode === 'list'}
+                  onClick={() => setEpisodeViewMode('list')}
+                  className={episodeViewMode === 'list' ? 'is-active' : ''}
+                >
+                  <List size={15} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Visualização em grade"
+                  aria-pressed={episodeViewMode === 'grid'}
+                  onClick={() => setEpisodeViewMode('grid')}
+                  className={episodeViewMode === 'grid' ? 'is-active' : ''}
+                >
+                  <LayoutGrid size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={
+                    spoilersHidden ? 'Mostrar spoilers' : 'Ocultar spoilers'
+                  }
+                  aria-pressed={spoilersHidden}
+                  onClick={() => setSpoilersHidden((hidden) => !hidden)}
+                  className={spoilersHidden ? 'is-active' : ''}
+                >
+                  {spoilersHidden ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            )}
+          </div>
+          {episodesQuery.isFetching && episodes.length > 0 && (
+            <div className="watch-episodes-refresh" role="status">
+              <span className="sr-only">Atualizando a lista de episódios</span>
+              <span className="watch-loading-meter" aria-hidden="true">
+                <span className="watch-loading-meter__fill is-indeterminate" />
+              </span>
+            </div>
+          )}
+          {episodes.length > 0 && (
+            <div className="watch-page__episode-toolbar">
+              <label className="watch-page__episode-search">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  value={episodeSearch}
+                  onChange={(event) => {
+                    setEpisodeSearch(event.target.value);
                     setManualEpisodePage(null);
                   }}
-                  className={episodeAudioFilter === filter ? 'is-active' : ''}
-                >
-                  {filter === 'all' ? 'Todos' : filter.toUpperCase()}
-                </button>
-              ))}
-              <span
-                className="watch-page__control-divider"
-                aria-hidden="true"
-              />
-              <button
-                type="button"
-                aria-label="Visualização em lista"
-                aria-pressed={episodeViewMode === 'list'}
-                onClick={() => setEpisodeViewMode('list')}
-                className={episodeViewMode === 'list' ? 'is-active' : ''}
-              >
-                <List size={15} />
-              </button>
-              <button
-                type="button"
-                aria-label="Visualização em grade"
-                aria-pressed={episodeViewMode === 'grid'}
-                onClick={() => setEpisodeViewMode('grid')}
-                className={episodeViewMode === 'grid' ? 'is-active' : ''}
-              >
-                <LayoutGrid size={14} />
-              </button>
+                  placeholder="Buscar episódios..."
+                  aria-label="Buscar episódios por nome, número ou descrição"
+                />
+              </label>
               <button
                 type="button"
                 aria-label={
-                  spoilersHidden ? 'Mostrar spoilers' : 'Ocultar spoilers'
+                  episodesAscending
+                    ? 'Ordenar do mais recente'
+                    : 'Ordenar do mais antigo'
                 }
-                aria-pressed={spoilersHidden}
-                onClick={() => setSpoilersHidden((hidden) => !hidden)}
-                className={spoilersHidden ? 'is-active' : ''}
-              >
-                {spoilersHidden ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-          </div>
-          <div className="watch-page__episode-toolbar">
-            <label className="watch-page__episode-search">
-              <Search size={15} aria-hidden="true" />
-              <input
-                value={episodeSearch}
-                onChange={(event) => {
-                  setEpisodeSearch(event.target.value);
+                title={
+                  episodesAscending ? 'Ordem crescente' : 'Ordem decrescente'
+                }
+                onClick={() => {
+                  setEpisodesAscending((ascending) => !ascending);
                   setManualEpisodePage(null);
                 }}
-                placeholder="Buscar episódios..."
-                aria-label="Buscar episódios por nome, número ou descrição"
-              />
-            </label>
-            <button
-              type="button"
-              aria-label={
-                episodesAscending
-                  ? 'Ordenar do mais recente'
-                  : 'Ordenar do mais antigo'
-              }
-              title={
-                episodesAscending ? 'Ordem crescente' : 'Ordem decrescente'
-              }
-              onClick={() => {
-                setEpisodesAscending((ascending) => !ascending);
-                setManualEpisodePage(null);
-              }}
-              className="watch-page__sort-button"
-            >
-              <ArrowDownUp size={15} aria-hidden="true" />
-            </button>
-          </div>
+                className="watch-page__sort-button"
+              >
+                <ArrowDownUp size={15} aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {episodePageCount > 1 && (
             <nav
               aria-label="Páginas de episódios"
@@ -856,18 +1027,7 @@ function WatchPageContent() {
             </nav>
           )}
           {loadingEpisodes ? (
-            <div
-              className="watch-page__episode-list"
-              role="status"
-              aria-label="Carregando episódios"
-            >
-              {Array.from({ length: 8 }, (_, index) => (
-                <div
-                  key={index}
-                  className="h-[82px] animate-pulse rounded-lg bg-white/[0.04]"
-                />
-              ))}
-            </div>
+            <EpisodeListSkeleton />
           ) : visibleEpisodes.length ? (
             <MotionConfig reducedMotion="user">
               <motion.div

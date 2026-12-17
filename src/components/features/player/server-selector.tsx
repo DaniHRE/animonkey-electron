@@ -5,6 +5,7 @@ import type { EpisodeServer } from '@/types/player';
 interface Props {
   servers: EpisodeServer[];
   activeId: string;
+  loading?: boolean;
   disabled?: boolean;
   onSelect: (id: string) => void;
 }
@@ -49,6 +50,7 @@ function providerLabel(provider: string): string {
 export function ServerSelector({
   servers,
   activeId,
+  loading = false,
   disabled = false,
   onSelect,
 }: Props) {
@@ -82,13 +84,15 @@ export function ServerSelector({
       ? providerSelection.provider
       : (activeServer?.provider ?? firstProvider);
 
-  if (providerGroups.length === 0)
+  if (providerGroups.length === 0) {
+    if (loading) return null;
     return (
       <p className="watch-server-empty" role="status">
         Nenhuma fonte com idioma identificado. Tente outro episódio ou carregue
         novamente.
       </p>
     );
+  }
 
   const selectedGroup =
     providerGroups.find((group) => group.provider === selectedProvider) ??

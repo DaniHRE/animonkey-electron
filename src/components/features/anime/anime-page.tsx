@@ -134,6 +134,7 @@ export function AnimePage() {
   const title = resolveAnimeTitle(anime.title, titleLanguage);
   const episodesLoading = episodesQuery.isPending;
   const episodes = episodesQuery.data ?? [];
+  const episodesRefreshing = episodesQuery.isFetching && episodes.length > 0;
   const episodesError = episodesQuery.error?.message ?? null;
   const retryEpisodeCatalog = () => void episodesQuery.refetch();
   return (
@@ -537,6 +538,7 @@ export function AnimePage() {
                 animeId={anime.id}
                 episodes={episodes}
                 loading={episodesLoading}
+                refreshing={episodesRefreshing}
                 error={episodesError}
                 onRetry={retryEpisodeCatalog}
               />

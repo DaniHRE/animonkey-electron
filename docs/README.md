@@ -4,6 +4,7 @@ This page is the index for current project guidance and historical records.
 
 ## Release records
 
+- [v1.4.0 release candidate](releases/1.4.0-candidate.md) — progressive episode and server discovery, initial aggregation status, and validation record.
 - [Published v1.3.3 release record](releases/1.3.3-candidate.md) — notification filter layout, package review, and deferred Anivexa/Supabase follow-up.
 - [Published v1.3.2 release record](releases/1.3.2-candidate.md) — ASS/SSA caption rendering and Windows package validation.
 - [Published v1.3.1 release record](releases/1.3.1-candidate.md) — Anivexa runtime refresh, caption-backed MMani support, Windows package evidence, and Supabase migration/bootstrap notes.

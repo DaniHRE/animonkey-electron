@@ -1,4 +1,46 @@
 {
+  "1.4.0": {
+    "eyebrow": "ATUALIZAÇÃO 1.4.0",
+    "title": "Encontre fontes de streaming mais cedo.",
+    "summary": "As primeiras fontes compatíveis aparecem enquanto os outros provedores respondem, e listas de episódios em cache continuam disponíveis durante a atualização.",
+    "highlights": [
+      {
+        "icon": "play",
+        "title": "Servidores progressivos",
+        "description": "Use as primeiras fontes encontradas enquanto os outros provedores continuam respondendo."
+      },
+      {
+        "icon": "discover",
+        "title": "Carregamento mais claro",
+        "description": "Veja quando a primeira agregação de episódios está preparando os dados para o cache."
+      }
+    ],
+    "githubRelease": {
+      "summary": "Animonkey 1.4.0 makes episode and streaming-server discovery progressively available and clarifies the initial episode-aggregation state.",
+      "sections": [
+        {
+          "title": "Episode and server discovery",
+          "details": [
+            "Reuse cached episode indexes, coalesce concurrent index requests, and keep stale episode lists visible while a refresh runs.",
+            "Query streaming providers concurrently and expose discovered servers as each provider responds. The player reports completed providers and elapsed time while discovery continues."
+          ]
+        },
+        {
+          "title": "Initial aggregation and loading states",
+          "details": [
+            "Identify the first episode aggregation and cache preparation with a provider-to-cache animation and clear copy. The Anivexa API does not expose aggregation-level progress, so no completion percentage is shown.",
+            "Show responsive anime-information and episode-list skeletons, and withhold episode counts and controls until episode data is available."
+          ]
+        },
+        {
+          "title": "Documentation",
+          "details": [
+            "Record the verified Supabase CLI bootstrap replay and clarify the approval and parent-verification requirements for feedback sub-issues. No production database migrations or function deployments are included."
+          ]
+        }
+      ]
+    }
+  },
   "1.3.3": {
     "eyebrow": "ATUALIZAÇÃO 1.3.3",
     "title": "Filtros de notificações mais organizados.",
