@@ -21,6 +21,7 @@ import type {
 } from '@/types/anivexa';
 import {
   REQUEST_CANCELLED_MESSAGE,
+  REQUEST_TIMEOUT_MESSAGE,
   settleAnivexaDesktopRequest,
 } from './anivexa-request-cancellation.mts';
 
@@ -211,7 +212,7 @@ class AnivexaRuntime {
     const timeoutMs = request.kind === 'episodes' ? 120_000 : 25_000;
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
-        this.cancel(requestId, new Error('Anivexa request timed out.'));
+        this.cancel(requestId, new Error(REQUEST_TIMEOUT_MESSAGE));
       }, timeoutMs);
       this.pending.set(requestId, {
         resolve,
@@ -410,7 +411,7 @@ class AnivexaRuntime {
     this.pending.delete(requestId);
     const durationMs = Date.now() - pending.startedAt;
     if (error) {
-      if (error.message === 'Anivexa request timed out.') {
+      if (error.message === REQUEST_TIMEOUT_MESSAGE) {
         this.recordDiagnostic(
           'error',
           `${pending.summary} excedeu o tempo limite após ${durationMs} ms.`,
