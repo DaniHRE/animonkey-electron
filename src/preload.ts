@@ -8,6 +8,7 @@ import type {
   FeedbackSubmissionInput,
   WatchLaterRemoteItem,
 } from './types/account';
+import { unwrapAccountIpcResult } from './electron/account-ipc-result.mts';
 import type { AnimeArtworkBridge, AnimeRating } from './types/anime';
 import {
   isProviderFailureReportInput,
@@ -66,7 +67,9 @@ contextBridge.exposeInMainWorld('animonkey', {
     listEpisodeProgress: () =>
       ipcRenderer.invoke('account:episode-progress:list'),
     upsertEpisodeProgress: (input: EpisodeProgressInput) =>
-      ipcRenderer.invoke('account:episode-progress:upsert', input),
+      ipcRenderer
+        .invoke('account:episode-progress:upsert', input)
+        .then(unwrapAccountIpcResult),
     removeEpisodeProgressForAnime: (animeId: string, deletedAt: number) =>
       ipcRenderer.invoke('account:episode-progress:remove-anime', {
         animeId,

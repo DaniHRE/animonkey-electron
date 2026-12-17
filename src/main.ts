@@ -10,7 +10,11 @@ import {
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { installMediaProxy, registerMediaScheme } from './electron/media-proxy';
-import { accountService } from './electron/account-service';
+import {
+  AccountServiceError,
+  accountService,
+} from './electron/account-service';
+import { settleAccountIpcRequest } from './electron/account-ipc-result.mts';
 import { anivexaRuntime, registerAnivexaIpc } from './electron/anivexa-runtime';
 import { registerScreenshotSearchIpc } from './electron/screenshot-search';
 import { registerDesktopNotificationIpc } from './electron/desktop-notifications';
@@ -415,7 +419,11 @@ function registerAccountIpc(): void {
     if (!isEpisodeProgressInput(value)) {
       throw new Error('Dados de progresso inválidos.');
     }
-    return accountService.upsertEpisodeProgress(value);
+    return settleAccountIpcRequest(
+      accountService.upsertEpisodeProgress(value),
+      (error): error is AccountServiceError =>
+        error instanceof AccountServiceError,
+    );
   });
   ipcMain.handle(
     'account:episode-progress:remove-anime',
