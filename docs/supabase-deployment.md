@@ -6,6 +6,8 @@ The app-specific steps target a managed Supabase project. Running the Supabase p
 
 ## Migration history and bootstrap prerequisite
 
+**Current deployment status (last checked 2026-12-17):** The active `animonkey` project has 14 recorded migrations. Feedback tracking (`20261217221200_feedback_submission_tracking`) and image attachments (`20261217221215_feedback_submission_images`) were applied and verified. The `desktop-api` Edge Function is active at version 12 with gateway JWT verification disabled, preserving its existing setting. Version 12 adds the authenticated feedback list and update actions and validates optional image attachments.
+
 **Production read-only status (last checked 2026-12-10):** The active `animonkey` project has 12 migration-ledger entries, and the repository has 12 tracked migration files. All 12 version/name pairs match. The SQL body comparison from 2026-12-09 normalized CRLF/LF line endings and trailing whitespace; it was not byte-for-byte. The older 12-remote-versus-9-local snapshot was reconciled locally in commit `927e4d2`: three missing baseline files were restored from SQL recorded in the remote ledger, and four filenames were corrected to their applied remote versions.
 
 The migration reconciliation changed repository files only. No SQL was applied to production, and `supabase db push` was not run against production. The older 12-remote-versus-9-local discrepancy and its three missing baseline files/four version mismatches are resolved; the current repository and production ledger both contain 12 matching version/name pairs. Earlier disposable QA projects were used for MCP-only bootstrap runs and deleted after owner confirmation; those runs generated replacement `20261210...` ledger versions and did not prove CLI parity. The project `animonkey-bootstrap-cli-qa` (ref `pvglozokvpgmfgwjoluc`) was created empty. On 2026-12-10, Supabase CLI 3.5.0 applied the guarded bootstrap using `db query --file --remote`, applied all 12 checked-in migrations using `migration up --remote`, and verified them using `migration list --remote`; all 12 local versions matched the remote ledger. Supabase MCP independently confirmed all 12 version/name pairs. Read-only SQL found 16 tables across `public` and `next_auth`, all with RLS enabled, the expected private-schema/table grants, the expected extensions, both active retention jobs at their documented schedules, and no rows in the verified account/library tables. The CLI output labeled the target environment `production`, but the project name and explicit ref were the separate QA project; the production ref was never targeted. The owner confirmed permanent deletion on 2026-12-10. The Dashboard displayed a deletion-success toast, and the project list now contains only production `animonkey`. No production write or `supabase db push` was performed. Keep the clean-project verification in [TD-SUPABASE-001](technical-debt/README.md); do not use production as a bootstrap target.
@@ -20,16 +22,16 @@ The steps below document the required deployment order. The bootstrap script and
 
 ## Current connected project
 
-The project status and migration ledger were rechecked read-only through Supabase MCP on 2026-12-10; Edge Function details were last checked on 2026-12-09:
+The project status, migration ledger, and Edge Function were verified through Supabase MCP on 2026-12-17:
 
 - Project name: `animonkey`
 - Region: `sa-east-1` (São Paulo)
 - Project status: active and healthy
 - Organization plan: Free (last checked 2026-11-26)
 - Database engine: PostgreSQL `17.11.0.003` (PostgreSQL 17)
-- Edge Functions: `desktop-api` is active at version 11, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
+- Edge Functions: `desktop-api` is active at version 12, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
 
-The connected database records 12 unique migrations, and all 12 remote version/name pairs match the local migration filenames. No database write was performed during these checks.
+The connected database records 14 unique migrations, and all 14 remote version/name pairs match the local migration filenames. Read-only verification confirmed the feedback columns and RPC permissions after the two migrations were applied.
 
 ### Changes in the 1.1.0 Supabase scope
 
