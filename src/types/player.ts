@@ -24,6 +24,13 @@ export interface EpisodeServer {
   subtitleType?: 'softsub' | 'hardsub' | 'unknown';
 }
 
+export interface EpisodeServersProgress {
+  servers: EpisodeServer[];
+  completedProviders: number;
+  totalProviders: number;
+  elapsedMs: number;
+}
+
 export interface EpisodeSubtitle {
   kind: 'captions' | 'thumbnails';
   url: string;

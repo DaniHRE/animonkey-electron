@@ -8,6 +8,7 @@ import {
   type UtilityProcess,
 } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
@@ -70,11 +71,26 @@ function summarizeRequest(request: AnivexaDesktopRequest): string {
   return `GET /watch/${request.provider}/${request.animeId}/${request.audio}/${request.episodeId}`;
 }
 
-function apiRoot(): string {
+function apiPaths(): { root: string; worker: string } {
   if (app.isPackaged) {
-    return path.join(process.resourcesPath, 'anivexa-runtime');
+    const root = path.join(process.resourcesPath, 'anivexa-runtime');
+    return { root, worker: path.join(root, 'utility-worker.cjs') };
   }
-  return path.join(app.getAppPath(), 'anivexa-runtime');
+
+  const appRoot = app.getAppPath();
+  const sourceRoot = path.join(appRoot, 'vendor', 'anivexa-api');
+  if (existsSync(path.join(sourceRoot, 'index.js'))) {
+    return {
+      root: sourceRoot,
+      worker: path.join(appRoot, 'src', 'electron', 'anivexa-utility.cjs'),
+    };
+  }
+
+  const runtimeRoot = path.join(appRoot, 'anivexa-runtime');
+  return {
+    root: runtimeRoot,
+    worker: path.join(runtimeRoot, 'utility-worker.cjs'),
+  };
 }
 
 function requestRoute(request: AnivexaDesktopRequest): string {
@@ -278,8 +294,7 @@ class AnivexaRuntime {
         );
       }, STARTUP_TIMEOUT_MS);
 
-      const root = apiRoot();
-      const workerPath = path.join(root, 'utility-worker.cjs');
+      const { root, worker: workerPath } = apiPaths();
       try {
         const child = utilityProcess.fork(workerPath, [], {
           env: {

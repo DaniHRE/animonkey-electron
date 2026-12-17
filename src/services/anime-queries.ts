@@ -10,7 +10,11 @@ import type {
   AnimeSearchFilters,
   AnimeTaizenMetadata,
 } from '@/types/anime';
-import type { AnimeEpisode, EpisodeSources } from '@/types/player';
+import type {
+  AnimeEpisode,
+  EpisodeServersProgress,
+  EpisodeSources,
+} from '@/types/player';
 import {
   getCatalogCache,
   putCatalogCacheUntil,
@@ -170,6 +174,8 @@ export const animeQueryKeys = {
   taizen: (id: string) => ['anime', 'taizen', id] as const,
   episodes: (id: string) => ['anivexa', 'episodes', id] as const,
   servers: (episodeId: string) => ['anivexa', 'servers', episodeId] as const,
+  serverProgress: (episodeId: string) =>
+    ['anivexa', 'servers-progress', episodeId] as const,
   sources: (episodeId: string, serverId: string | undefined) =>
     ['anivexa', 'sources', episodeId, serverId ?? null] as const,
 };
@@ -376,6 +382,13 @@ export const animeQueries = {
           return { episodes: cached.value, expiresAt: cached.expiresAt };
         }
 
+        if (cached && !cached.isFresh && !isInvalidated) {
+          client.setQueryData(queryKey, {
+            episodes: cached.value,
+            expiresAt: cached.expiresAt,
+          });
+        }
+
         try {
           const episodes = await AnivexaCatalog.episodes(id, signal);
           const now = Date.now();
@@ -411,7 +424,20 @@ export const animeQueries = {
       queryKey: animeQueryKeys.servers(episodeId),
       staleTime: 2 * MINUTE,
       gcTime: 5 * MINUTE,
-      queryFn: ({ signal }) => AnivexaCatalog.servers(episodeId, signal),
+      queryFn: ({ signal, client }) => {
+        const progressKey = animeQueryKeys.serverProgress(episodeId);
+        client.setQueryData<EpisodeServersProgress>(progressKey, {
+          servers: [],
+          completedProviders: 0,
+          totalProviders: 0,
+          elapsedMs: 0,
+        });
+        return AnivexaCatalog.servers(episodeId, signal, (progress) => {
+          if (!signal.aborted) {
+            client.setQueryData<EpisodeServersProgress>(progressKey, progress);
+          }
+        });
+      },
     });
   },
   sources(episodeId: string, serverId?: string) {

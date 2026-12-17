@@ -528,6 +528,64 @@
   font-weight: 400;
 }
 
+.watch-server-progress {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: rgb(255 255 255 / 62%);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.watch-loading-meter {
+  display: block;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 9%);
+}
+
+.watch-loading-meter__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #36be68, #9af0b3);
+  box-shadow: 0 0 8px rgb(73 215 122 / 42%);
+  transition: width 240ms ease-out;
+}
+
+.watch-loading-meter__fill.is-indeterminate {
+  width: 32%;
+  background: linear-gradient(
+    90deg,
+    rgb(73 215 122 / 18%),
+    #49d77a 48%,
+    rgb(154 240 179 / 82%)
+  );
+  animation: watch-loading-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.watch-episodes-refresh {
+  display: flex;
+  width: 100%;
+  flex: 0 0 auto;
+  align-items: center;
+  padding-block: 3px;
+}
+
+@keyframes watch-loading-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+
+  to {
+    transform: translateX(320%);
+  }
+}
+
 .watch-server-selector {
   display: flex;
   min-width: 0;
@@ -1281,6 +1339,16 @@
   .watch-related__image img,
   .watch-related__more {
     transition: none;
+  }
+
+  .watch-loading-meter__fill {
+    transition: none;
+  }
+
+  .watch-loading-meter__fill.is-indeterminate {
+    width: 32%;
+    margin-inline: auto;
+    animation: none;
   }
 
   .watch-related__item:hover {

@@ -180,7 +180,21 @@ function WatchPageContent() {
     ...animeQueries.servers(currentEpisodeId),
     enabled: Boolean(currentEpisodeId),
   });
-  const servers = useMemo(() => serversQuery.data ?? [], [serversQuery.data]);
+  const serverProgressQuery = useQuery({
+    queryKey: animeQueryKeys.serverProgress(currentEpisodeId),
+    queryFn: async () => ({
+      servers: [],
+      completedProviders: 0,
+      totalProviders: 0,
+      elapsedMs: 0,
+    }),
+    enabled: false,
+    gcTime: 5 * 60 * 1000,
+  });
+  const servers = useMemo(
+    () => serversQuery.data ?? serverProgressQuery.data?.servers ?? [],
+    [serverProgressQuery.data?.servers, serversQuery.data],
+  );
   const currentEpisodeDisplayIndex = filteredEpisodes.findIndex((episode) =>
     episodeHasId(episode, currentEpisodeId),
   );
@@ -224,7 +238,8 @@ function WatchPageContent() {
   }, [currentEpisodeId, navigate, requestedEpisodeId]);
 
   useEffect(() => {
-    if (!currentEpisodeId || !serversQuery.data) return;
+    if (!currentEpisodeId || (!servers.length && !serversQuery.isSuccess))
+      return;
     const currentSelection = usePlaybackSessionStore.getState().selection;
     const selectedServerId =
       currentSelection?.episodeId === currentEpisodeId &&
@@ -236,8 +251,10 @@ function WatchPageContent() {
   }, [
     clearSelection,
     currentEpisodeId,
+    serverProgressQuery.data,
     selectServer,
     servers,
+    serversQuery.isSuccess,
     serversQuery.data,
   ]);
 
@@ -339,7 +356,9 @@ function WatchPageContent() {
     (episode) => episode.isDubbed,
   ).length;
   const loadingEpisodes = episodesQuery.isPending;
-  const loadingServers = Boolean(currentEpisodeId) && serversQuery.isPending;
+  const loadingServerDiscovery =
+    Boolean(currentEpisodeId) && serversQuery.isFetching;
+  const loadingServers = loadingServerDiscovery && servers.length === 0;
   const loadingSources = Boolean(activeServerId) && sourcesQuery.isPending;
   const pageStart = episodePage * PLAYER_EPISODE_PAGE_SIZE + 1;
   const pageEnd = Math.min(
@@ -680,6 +699,27 @@ function WatchPageContent() {
               <span>Fontes de reprodução</span>
               {loadingSources && <span role="status">Carregando…</span>}
             </div>
+            {loadingServerDiscovery && (
+              <div className="watch-server-progress" role="status">
+                <span>
+                  {serverProgressQuery.data?.totalProviders
+                    ? `Buscando servidores… ${serverProgressQuery.data.completedProviders}/${serverProgressQuery.data.totalProviders} · ${serverProgressQuery.data.elapsedMs} ms`
+                    : 'Preparando a busca de servidores…'}
+                </span>
+                <span className="watch-loading-meter" aria-hidden="true">
+                  <span
+                    className={`watch-loading-meter__fill${serverProgressQuery.data?.totalProviders ? '' : ' is-indeterminate'}`}
+                    style={
+                      serverProgressQuery.data?.totalProviders
+                        ? {
+                            width: `${Math.round((serverProgressQuery.data.completedProviders / serverProgressQuery.data.totalProviders) * 100)}%`,
+                          }
+                        : undefined
+                    }
+                  />
+                </span>
+              </div>
+            )}
             {playingServer && (
               <p className="watch-playing-source" role="status">
                 {loadingSources ? 'Preparando' : 'Fonte selecionada'}:{' '}
@@ -697,6 +737,7 @@ function WatchPageContent() {
             <ServerSelector
               servers={currentServerState.servers}
               activeId={activeServerId}
+              loading={loadingServerDiscovery}
               disabled={loadingSources}
               onSelect={(serverId) => selectServer(currentEpisodeId, serverId)}
             />
@@ -758,6 +799,14 @@ function WatchPageContent() {
               </button>
             </div>
           </div>
+          {episodesQuery.isFetching && episodes.length > 0 && (
+            <div className="watch-episodes-refresh" role="status">
+              <span className="sr-only">Atualizando a lista de episódios</span>
+              <span className="watch-loading-meter" aria-hidden="true">
+                <span className="watch-loading-meter__fill is-indeterminate" />
+              </span>
+            </div>
+          )}
           <div className="watch-page__episode-toolbar">
             <label className="watch-page__episode-search">
               <Search size={15} aria-hidden="true" />
