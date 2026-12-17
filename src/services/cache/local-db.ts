@@ -4,6 +4,10 @@ import {
   SUBTITLE_SIZE_PREFERENCE_KEY,
 } from '@/lib/subtitle-appearance';
 import {
+  isAudioLanguagePreference,
+  AUDIO_LANGUAGE_PREFERENCE_KEY,
+} from '@/lib/audio-language-preference';
+import {
   isShortcutPreferences,
   SHORTCUT_PREFERENCE_KEY,
 } from '@/lib/keyboard-shortcuts';
@@ -854,6 +858,8 @@ function isLocalPreference(value: unknown): value is LocalPreference {
 
   if (value.key === SUBTITLE_SIZE_PREFERENCE_KEY)
     return isSubtitleSize(value.value);
+  if (value.key === AUDIO_LANGUAGE_PREFERENCE_KEY)
+    return isAudioLanguagePreference(value.value);
   if (value.key === SHORTCUT_PREFERENCE_KEY)
     return isShortcutPreferences(value.value);
   if (value.key === SIDEBAR_ORDER_PREFERENCE_KEY)

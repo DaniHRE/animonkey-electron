@@ -36,6 +36,13 @@ import {
   normalizeSubtitleSize,
   SUBTITLE_SIZE_PREFERENCE_KEY,
 } from '@/lib/subtitle-appearance';
+import {
+  AUDIO_LANGUAGE_PREFERENCE_KEY,
+  AUDIO_LANGUAGE_VALUES,
+  DEFAULT_AUDIO_LANGUAGE,
+  isAudioLanguagePreference,
+  normalizeAudioLanguagePreference,
+} from '@/lib/audio-language-preference';
 import { PROVIDER_FAILURE_REPORTING_PREFERENCE_KEY } from '@/lib/provider-failure-reporting';
 import {
   createShortcutBinding,
@@ -71,7 +78,7 @@ const settingsSections = [
   { id: 'shortcuts', label: 'Atalhos', icon: Keyboard },
   { id: 'navigation', label: 'Navegação', icon: ArrowUpDown },
   { id: 'diagnostics', label: 'Debug', icon: Bug },
-  { id: 'captions', label: 'Legendas', icon: Captions },
+  { id: 'captions', label: 'Áudio e legendas', icon: Captions },
   { id: 'backup', label: 'Backup', icon: HardDrive },
 ] as const;
 
@@ -172,6 +179,14 @@ export function SettingsPage() {
     SUBTITLE_SIZE_PREFERENCE_KEY,
     DEFAULT_SUBTITLE_SIZE,
   );
+  const {
+    value: storedAudioLanguage,
+    updateAndWait: updateStoredAudioLanguageAndWait,
+    loaded: audioLanguagePreferenceLoaded,
+  } = useLocalPreference<unknown>(
+    AUDIO_LANGUAGE_PREFERENCE_KEY,
+    DEFAULT_AUDIO_LANGUAGE,
+  );
   const shortcutPreferences = useMemo(
     () => normalizeShortcutPreferences(storedShortcuts),
     [storedShortcuts],
@@ -181,6 +196,7 @@ export function SettingsPage() {
     [storedSidebarRouteOrder],
   );
   const subtitleSize = normalizeSubtitleSize(storedSubtitleSize);
+  const audioLanguage = normalizeAudioLanguagePreference(storedAudioLanguage);
   const [capturingShortcut, setCapturingShortcut] =
     useState<ShortcutCommandId | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
@@ -1843,7 +1859,7 @@ export function SettingsPage() {
               Reprodução
             </p>
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              Legendas
+              Áudio e legendas
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-white/45">
               Escolha o tamanho do texto das legendas do player. A preferência é
@@ -1852,6 +1868,54 @@ export function SettingsPage() {
           </header>
 
           <section className="rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
+            <label
+              htmlFor="settings-audio-language"
+              className="block text-sm font-semibold text-white/90"
+            >
+              Idioma preferido do áudio
+            </label>
+            <p
+              id="settings-audio-language-description"
+              className="mt-1 max-w-xl text-xs leading-relaxed text-white/45"
+            >
+              O player seleciona uma faixa correspondente quando o provedor
+              disponibiliza esse idioma. A preferência é salva neste
+              dispositivo.
+            </p>
+            <select
+              id="settings-audio-language"
+              aria-describedby="settings-audio-language-description"
+              value={audioLanguage}
+              disabled={!audioLanguagePreferenceLoaded}
+              onChange={(event) => {
+                const nextLanguage = event.currentTarget.value;
+                if (isAudioLanguagePreference(nextLanguage)) {
+                  void runSettingsAction(
+                    'Preferência de áudio atualizada',
+                    'A preferência foi salva neste dispositivo.',
+                    'Não foi possível salvar o idioma do áudio',
+                    'A preferência anterior foi mantida. Tente novamente.',
+                    () => updateStoredAudioLanguageAndWait(nextLanguage),
+                  );
+                }
+              }}
+              className="mt-4 min-h-11 w-full max-w-xs rounded-lg border border-white/10 bg-[#111113] px-3 text-sm text-white outline-none transition-colors focus-visible:border-[#49d77a] focus-visible:ring-2 focus-visible:ring-[#49d77a]/35 disabled:cursor-wait disabled:opacity-60"
+            >
+              {AUDIO_LANGUAGE_VALUES.map((language) => (
+                <option key={language} value={language}>
+                  {language === 'auto'
+                    ? 'Automático (provedor)'
+                    : language === 'ja'
+                      ? 'Japonês'
+                      : language === 'en'
+                        ? 'Inglês'
+                        : 'Português (Brasil)'}
+                </option>
+              ))}
+            </select>
+          </section>
+
+          <section className="mt-4 rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
             <label
               htmlFor="settings-subtitle-size"
               className="block text-sm font-semibold text-white/90"
