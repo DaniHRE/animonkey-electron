@@ -2,7 +2,7 @@
 
 ## Scope and source
 
-This backlog catalogs the 41 messages returned by the local Discord channel reader with the configured cutoff of 2026-11-21 03:00 UTC (2026-11-21 00:00 in Brasília). The requests come from the project's private testers Discord and are dated 2026-11-21, 2026-11-23, 2026-11-24, or 2026-12-08 in Brasília. Follow-up messages that expand one request are grouped into a single item; Discord message IDs are intentionally omitted. No earlier Discord messages were used.
+This backlog catalogs the 42 messages returned by the local Discord channel reader with the configured cutoff of 2026-11-21 03:00 UTC (2026-11-21 00:00 in Brasília). The requests come from the project's private testers Discord and are dated 2026-11-21, 2026-11-23, 2026-11-24, 2026-12-08, or 2026-12-17 in Brasília. Follow-up messages that expand one request are grouped into a single item; Discord message IDs are intentionally omitted. No earlier Discord messages were used.
 
 The reader returns attachment filenames, not attachment contents. The selected DISC-31 header image, DISC-32 debug-panel reference image, and DISC-35 search reference image were retrieved through the local read-only Discord configuration and reviewed for their selected requests. Other attachment content remains unreviewed.
 
@@ -269,6 +269,13 @@ This is an inventory, not an approved implementation plan. Estimates are relativ
 - Difficulty: Low.
 - Current state: Shipped in Animonkey Desktop 1.3.3 on `main`. Static CSS inspection confirms that the filter row wraps and does not define horizontal scrolling. A Windows development runtime check showed all five category filters visible without a horizontal scrollbar at the tested panel width. The owner confirms all 1.3.3 smoke tests passed; an additional wrap check below the supported minimum window width is not a pending smoke test.
 - Technical analysis: Keep the category controls in normal layout flow. Let the row use available width and wrap on narrow panels instead of introducing a horizontal scroll area or hiding filter choices. Preserve button focus indicators, hit targets, counts, and category filtering.
+
+### DISC-38 — Preserve local watch history when creating an account
+
+- Request date (Brasília): 2026-12-17, 16:36.
+- Difficulty: High.
+- Current state: Tracked in GitHub issue [#23](https://github.com/DaniHRE/animonkey-electron/issues/23); local behavior and account-creation reconciliation have not been verified for this report.
+- Technical analysis: When a user creates or signs into an account with locally stored watch history, offer a safe, explicit merge into the account instead of losing the local history. Preserve existing account data, handle duplicate anime and episode progress deterministically, and make failures recoverable without deleting the local source data. Verify the behavior for account creation and sign-in before treating the report as resolved.
 
 ## Per-item branch and integration rule
 
