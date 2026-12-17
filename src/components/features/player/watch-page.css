@@ -34,6 +34,222 @@
   align-items: stretch;
 }
 
+.watch-skeleton {
+  display: block;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 8%);
+  animation: watch-skeleton-pulse 1.8s ease-in-out infinite;
+}
+
+.watch-info-skeleton .watch-page__poster-stage::after {
+  display: none;
+}
+
+.watch-info-skeleton__copy {
+  align-items: center;
+}
+
+.watch-info-skeleton__message {
+  color: rgb(255 255 255 / 72%);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.watch-info-skeleton__detail {
+  max-width: 38ch;
+  color: rgb(255 255 255 / 64%);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.watch-aggregation-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-block: 2px 4px;
+  color: #9cebb2;
+}
+
+.watch-aggregation-visual__sources {
+  display: flex;
+  height: 19px;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.watch-aggregation-visual__sources span {
+  width: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: watch-aggregation-source 1.2s ease-in-out infinite;
+}
+
+.watch-aggregation-visual__sources span:nth-child(1) {
+  height: 9px;
+}
+
+.watch-aggregation-visual__sources span:nth-child(2) {
+  height: 15px;
+  animation-delay: 120ms;
+}
+
+.watch-aggregation-visual__sources span:nth-child(3) {
+  height: 11px;
+  animation-delay: 240ms;
+}
+
+.watch-aggregation-visual__track {
+  position: relative;
+  width: 38px;
+  height: 1px;
+  overflow: hidden;
+  background: rgb(73 215 122 / 28%);
+}
+
+.watch-aggregation-visual__track span {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 5px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--watch-accent);
+  animation: watch-aggregation-flow 1.15s ease-in-out infinite;
+}
+
+.watch-aggregation-visual__cache {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border: 1px solid rgb(73 215 122 / 25%);
+  border-radius: 7px;
+  background: rgb(73 215 122 / 7%);
+}
+
+@keyframes watch-aggregation-source {
+  50% {
+    opacity: 0.45;
+    transform: scaleY(0.68);
+    transform-origin: bottom;
+  }
+}
+
+@keyframes watch-aggregation-flow {
+  from {
+    transform: translateX(-6px);
+  }
+
+  to {
+    transform: translateX(38px);
+  }
+}
+
+.watch-info-skeleton__title,
+.watch-info-skeleton__subtitle,
+.watch-info-skeleton__description {
+  width: min(100%, 240px);
+  height: 12px;
+}
+
+.watch-info-skeleton__title {
+  height: 18px;
+  margin-top: 4px;
+}
+
+.watch-info-skeleton__subtitle {
+  width: min(72%, 180px);
+}
+
+.watch-info-skeleton__pills {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.watch-info-skeleton__pills .watch-skeleton {
+  width: 54px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.watch-info-skeleton__description {
+  width: 100%;
+  height: 46px;
+  margin-top: 8px;
+}
+
+.watch-page-skeleton__breadcrumb {
+  width: 48%;
+  height: 14px;
+  margin-bottom: 2px;
+}
+
+.watch-player-skeleton {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  border-radius: 12px;
+  background: #080a0c;
+  color: rgb(255 255 255 / 72%);
+  font-size: 13px;
+}
+
+.watch-episode-skeleton {
+  display: flex;
+  min-width: 0;
+  min-height: 92px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid rgb(255 255 255 / 6%);
+  border-radius: 10px;
+  padding: 8px 9px;
+}
+
+.watch-episode-skeleton__thumbnail {
+  width: 96px;
+  height: 64px;
+  flex: 0 0 96px;
+  border-radius: 6px;
+}
+
+.watch-episode-skeleton__copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.watch-episode-skeleton__title,
+.watch-episode-skeleton__detail {
+  width: 76%;
+  height: 11px;
+}
+
+.watch-episode-skeleton__detail {
+  width: 92%;
+  height: 8px;
+  opacity: 0.7;
+}
+
+.watch-episode-skeleton__detail.is-short {
+  width: 54%;
+}
+
+@keyframes watch-skeleton-pulse {
+  50% {
+    opacity: 0.48;
+  }
+}
+
 .watch-finale {
   display: flex;
   min-width: 0;
@@ -1345,6 +1561,15 @@
     transition: none;
   }
 
+  .watch-skeleton {
+    animation: none;
+  }
+
+  .watch-aggregation-visual__sources span,
+  .watch-aggregation-visual__track span {
+    animation: none;
+  }
+
   .watch-loading-meter__fill.is-indeterminate {
     width: 32%;
     margin-inline: auto;
@@ -1509,6 +1734,18 @@
     padding: 20px;
     border: 1px solid rgb(255 255 255 / 7%);
     border-radius: 12px;
+  }
+  .watch-info-skeleton__copy {
+    align-items: flex-start;
+  }
+  .watch-info-skeleton__message {
+    text-align: left;
+  }
+  .watch-info-skeleton__detail {
+    text-align: left;
+  }
+  .watch-info-skeleton__pills {
+    justify-content: flex-start;
   }
   .watch-page__poster-stage {
     height: auto;
