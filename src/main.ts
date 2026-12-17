@@ -26,6 +26,7 @@ import type {
   AccountRegistration,
   EpisodeProgressInput,
   FeedbackSubmissionInput,
+  FeedbackSubmissionUpdate,
   WatchLaterRemoteItem,
 } from './types/account';
 import type { AnimeRating, AnimeTitle } from './types/anime';
@@ -359,6 +360,25 @@ function isFeedbackSubmissionInput(
   );
 }
 
+function isFeedbackSubmissionUpdate(
+  value: unknown,
+): value is FeedbackSubmissionUpdate {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const input = value as Record<string, unknown>;
+  return (
+    typeof input.id === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      input.id,
+    ) &&
+    typeof input.title === 'string' &&
+    input.title.trim().length >= 1 &&
+    input.title.trim().length <= 120 &&
+    typeof input.description === 'string' &&
+    input.description.trim().length >= 1 &&
+    input.description.trim().length <= 2000
+  );
+}
+
 function registerAccountIpc(): void {
   ipcMain.handle('account:register', (event, value: unknown) => {
     assertTrustedIpcSender(event);
@@ -382,6 +402,17 @@ function registerAccountIpc(): void {
       throw new Error('Feedback inválido.');
     }
     return accountService.submitFeedback(value);
+  });
+  ipcMain.handle('account:feedback:list', (event) => {
+    assertTrustedIpcSender(event);
+    return accountService.listFeedbackSubmissions();
+  });
+  ipcMain.handle('account:feedback:update', (event, value: unknown) => {
+    assertTrustedIpcSender(event);
+    if (!isFeedbackSubmissionUpdate(value)) {
+      throw new Error('Feedback inválido.');
+    }
+    return accountService.updateFeedbackSubmission(value);
   });
   ipcMain.handle('account:provider-failure:report', (event, value: unknown) => {
     assertTrustedIpcSender(event);

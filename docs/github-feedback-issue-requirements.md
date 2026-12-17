@@ -29,3 +29,16 @@ Source: [Refresh the profile image immediately after it is changed](https://gith
 - Update the profile image in the interface immediately after it is changed.
 - Show the updated image consistently across tabs without requiring an
   application restart.
+
+## Issue #26: Review and track submitted feedback
+
+Source: [Let users review and track submitted feedback](https://github.com/DaniHRE/animonkey-electron/issues/26)
+
+- Let signed-in users review their own feedback submissions and edit the title
+  and description while the status is `submitted`.
+- Show the maintainer-managed statuses `submitted` (Enviado), `read` (Lido),
+  and `in_progress` (Em implementação).
+- Scope list and edit operations to the authenticated user. Do not let the
+  desktop client set workflow status values.
+- Keep feedback records in the existing 180-day retention and account-export
+  behavior.

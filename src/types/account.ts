@@ -43,6 +43,25 @@ export interface FeedbackSubmissionInput {
   consentVersion: 'feedback-v2';
 }
 
+export type FeedbackSubmissionStatus = 'submitted' | 'read' | 'in_progress';
+
+export interface FeedbackSubmissionRecord {
+  id: string;
+  type: FeedbackSubmissionType;
+  area: FeedbackFunctionalArea;
+  title: string;
+  description: string;
+  status: FeedbackSubmissionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FeedbackSubmissionUpdate {
+  id: string;
+  title: string;
+  description: string;
+}
+
 export type WatchLaterRemoteItem = WatchLaterItem & {
   title: AnimeTitle;
 };
@@ -137,5 +156,9 @@ export interface AccountBridge {
   ): Promise<ActivityFeedPage>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   submitFeedback(input: FeedbackSubmissionInput): Promise<void>;
+  listFeedbackSubmissions(): Promise<FeedbackSubmissionRecord[]>;
+  updateFeedbackSubmission(
+    input: FeedbackSubmissionUpdate,
+  ): Promise<FeedbackSubmissionRecord>;
   reportProviderFailure(input: ProviderFailureReportInput): Promise<void>;
 }
