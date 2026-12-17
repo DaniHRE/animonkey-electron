@@ -49,7 +49,12 @@ interface AuthResponse {
 
 type ApiResponse = Record<string, unknown>;
 
-class AccountServiceError extends Error {}
+export class AccountServiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AccountServiceError';
+  }
+}
 
 const SESSION_FILENAME = 'account-session.enc';
 const DEVICE_FILENAME = 'account-device.enc';
