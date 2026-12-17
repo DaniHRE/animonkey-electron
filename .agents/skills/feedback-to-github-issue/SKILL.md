@@ -65,9 +65,18 @@ Before showing a draft or sending it to GitHub, remove names, usernames, email a
 
 - Present each draft's title, complete body, type, area, date, and source reference (UUID or Discord message ID) for review. For Supabase, state how many submissions were checked and whether the 50-record limit was reached. Do not include raw feedback or user identifiers.
 
+## Decide whether to create a sub-issue
+
+- Search existing issues before proposing a standalone issue. Create a sub-issue only when the feedback is a distinct, independently actionable piece of work that clearly belongs under an existing broader issue. Do not create a child solely because the subject is loosely related; use a standalone issue when there is no clear parent.
+- Verify the proposed parent is an issue in `DaniHRE/animonkey-electron`, inspect its title and body, and check its existing children to avoid duplicate work. Do not use a pull request as a parent.
+- Present the parent issue number, title, and URL alongside the complete child draft. Explain the relationship in one sentence, and obtain explicit approval for both creating the child and linking it to that parent. Approval of a standalone issue does not approve a parent relationship.
+- Preserve the normal source marker, privacy checks, labels, and duplicate search on the child. Include a short `Parent issue: #<number>` link in the child body for human-readable traceability, in addition to the GitHub parent-child relationship.
+- Create the child and set its parent relationship through a GitHub integration that supports the parent field or the official REST API. GitHub documents `parent_issue_id` on issue creation and the add-sub-issue endpoint at <https://docs.github.com/en/rest/issues/sub-issues>.
+- After creation, verify the child is listed under the intended parent (or fetch its parent) before reporting completion. If the available connector cannot set or verify the relationship, do not claim it is a sub-issue: stop before creating it where possible, and present the approved draft with the specific tooling limitation. Never substitute a comment or body link for the actual relationship.
+
 ## Publish only after approval
 
-- Drafting or reviewing feedback does not authorize issue creation. Wait until the user explicitly approves the exact draft or selected drafts before calling the GitHub issue creation tool.
+- Drafting or reviewing feedback does not authorize issue creation. Wait until the user explicitly approves the exact draft or selected drafts before calling the GitHub issue creation tool. For a sub-issue, approval must also identify the exact parent issue and authorize linking the child to it.
 - Create issues only in `DaniHRE/animonkey-electron`, using the approved title and body. Read the label mapping in `docs/feedback-issue-workflow.md` and apply the matching type and product-area labels plus `Automated`. Include `Created by: Feedback automation` in the issue context. If an expected label is missing, do not create the issue or a label; for Supabase, direct the user to the manual Actions workflow, which ensures missing labels before publishing. Discord has no existing Actions workflow; provide the approved draft for manual creation instead.
 - Report created issue numbers and links. If a connector is unavailable, do not claim success; provide the approved draft and point to `docs/feedback-issue-workflow.md` for the manual Actions path.
 - Do not write processing status, issue URLs, or copied feedback into Supabase or Discord. The issue body source marker is the only link used by this flow; no schema change, Discord mutation, or scheduled job is part of this skill.
