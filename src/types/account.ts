@@ -1,5 +1,6 @@
 import type { EpisodeProgressRecord } from '@/services/cache/local-db';
 import type { ProviderFailureReportInput } from '@/types/anivexa';
+import type { FeedbackImageAttachment } from '@/lib/feedback-attachment';
 import type { AnimeRating, AnimeTitle, WatchLaterItem } from '@/types/anime';
 
 export interface AccountUser {
@@ -41,6 +42,7 @@ export interface FeedbackSubmissionInput {
   title: string;
   description: string;
   consentVersion: 'feedback-v2';
+  attachment?: FeedbackImageAttachment;
 }
 
 export type FeedbackSubmissionStatus = 'submitted' | 'read' | 'in_progress';

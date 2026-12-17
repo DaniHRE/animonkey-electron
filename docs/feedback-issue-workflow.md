@@ -20,6 +20,11 @@ are included in the body, and the corresponding feedback type and product-area
 labels are applied using the mapping below. Each issue also receives the
 `Automated` label and identifies the feedback automation in its context.
 
+Feedback may include one private JPEG, PNG, or WebP image up to 512 KiB. Review
+the image separately before sharing it with repository collaborators, and
+remove identifying or sensitive details. Do not copy image contents into an
+issue unless the owner explicitly approves sharing that image.
+
 If you want Codex to prepare text for you to publish, tell it to draft only.
 Codex will not create the issue. You can then use the manual workflow below.
 
