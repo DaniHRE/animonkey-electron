@@ -15,6 +15,8 @@ import type {
   EpisodeProgressInput,
   EpisodeProgressSyncSnapshot,
   FeedbackSubmissionInput,
+  FeedbackSubmissionRecord,
+  FeedbackSubmissionUpdate,
   RemoteSyncTombstone,
   WatchLaterRemoteItem,
   WatchLaterSyncSnapshot,
@@ -96,6 +98,9 @@ function getFriendlyError(
   }
   if (code === 'invalid_feedback') {
     return 'Confira os campos do feedback e tente novamente.';
+  }
+  if (code === 'feedback_not_editable') {
+    return 'Este feedback já foi lido e não pode mais ser editado.';
   }
   if (code === 'too_many_provider_reports') {
     return 'O limite diário de relatos de falhas de provedores foi atingido.';
@@ -683,6 +688,28 @@ class DesktopAccountService {
     await this.authenticatedRequest('feedback.submit', {
       submission: input,
     });
+  }
+
+  async listFeedbackSubmissions(): Promise<FeedbackSubmissionRecord[]> {
+    const body = await this.authenticatedRequest('feedback.list');
+    return Array.isArray(body.submissions)
+      ? (body.submissions as FeedbackSubmissionRecord[])
+      : [];
+  }
+
+  async updateFeedbackSubmission(
+    input: FeedbackSubmissionUpdate,
+  ): Promise<FeedbackSubmissionRecord> {
+    const body = await this.authenticatedRequest('feedback.update', {
+      submission: input,
+    });
+    const submission = body.submission as FeedbackSubmissionRecord | undefined;
+    if (!submission || typeof submission.id !== 'string') {
+      throw new AccountServiceError(
+        'O serviço de feedback retornou dados inválidos.',
+      );
+    }
+    return submission;
   }
 
   async reportProviderFailure(

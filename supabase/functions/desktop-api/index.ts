@@ -913,7 +913,7 @@ async function accountExport(userId: string): Promise<Response> {
     admin
       .from('feedback_submissions')
       .select(
-        'id,feedback_type,functional_area,title,description,consent_version,consented_at,created_at',
+        'id,feedback_type,functional_area,title,description,consent_version,consented_at,status,created_at,updated_at',
       )
       .eq('user_id', userId),
     admin
@@ -1266,6 +1266,71 @@ async function feedbackSubmit(
   return response(201, { success: true });
 }
 
+async function feedbackList(userId: string): Promise<Response> {
+  const { data, error } = await admin
+    .from('feedback_submissions')
+    .select(
+      'id,feedback_type,functional_area,title,description,status,created_at,updated_at',
+    )
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(600);
+  if (error) throw new ApiError(503, 'service_unavailable');
+  return response(200, {
+    submissions: (data ?? []).map((submission) => ({
+      id: submission.id,
+      type: submission.feedback_type,
+      area: submission.functional_area,
+      title: submission.title,
+      description: submission.description,
+      status: submission.status,
+      createdAt: submission.created_at,
+      updatedAt: submission.updated_at,
+    })),
+  });
+}
+
+async function feedbackUpdate(
+  userId: string,
+  body: JsonObject,
+): Promise<Response> {
+  const submission = asObject(body.submission);
+  const id = stringField(submission.id, 36);
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      id,
+    )
+  ) {
+    throw new ApiError(400, 'invalid_feedback');
+  }
+  const title = stringField(submission.title, 120);
+  const description = stringField(submission.description, 2000);
+  const { data, error } = await admin
+    .from('feedback_submissions')
+    .update({ title, description, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .eq('status', 'submitted')
+    .select(
+      'id,feedback_type,functional_area,title,description,status,created_at,updated_at',
+    )
+    .maybeSingle();
+  if (error) throw new ApiError(503, 'service_unavailable');
+  if (!data) throw new ApiError(409, 'feedback_not_editable');
+  return response(200, {
+    submission: {
+      id: data.id,
+      type: data.feedback_type,
+      area: data.functional_area,
+      title: data.title,
+      description: data.description,
+      status: data.status,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    },
+  });
+}
+
 async function providerFailureReport(
   userId: string,
   value: unknown,
@@ -1316,6 +1381,10 @@ async function handle(request: Request): Promise<Response> {
   switch (action) {
     case 'feedback.submit':
       return await feedbackSubmit(auth.userId, body);
+    case 'feedback.list':
+      return await feedbackList(auth.userId);
+    case 'feedback.update':
+      return await feedbackUpdate(auth.userId, body);
     case 'provider-failure.report':
       return await providerFailureReport(auth.userId, body.report);
     case 'avatar.upload':

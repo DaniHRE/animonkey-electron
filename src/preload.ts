@@ -6,6 +6,7 @@ import type {
   ActivityFeedCursor,
   EpisodeProgressInput,
   FeedbackSubmissionInput,
+  FeedbackSubmissionUpdate,
   WatchLaterRemoteItem,
 } from './types/account';
 import type { AnimeArtworkBridge, AnimeRating } from './types/anime';
@@ -98,6 +99,9 @@ contextBridge.exposeInMainWorld('animonkey', {
       }),
     submitFeedback: (input: FeedbackSubmissionInput) =>
       ipcRenderer.invoke('account:feedback:submit', input),
+    listFeedbackSubmissions: () => ipcRenderer.invoke('account:feedback:list'),
+    updateFeedbackSubmission: (input: FeedbackSubmissionUpdate) =>
+      ipcRenderer.invoke('account:feedback:update', input),
     reportProviderFailure: (input: ProviderFailureReportInput) => {
       if (!isProviderFailureReportInput(input)) {
         return Promise.reject(new Error('Relatório de provedor inválido.'));
