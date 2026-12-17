@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type {
   AccountSession,
@@ -6,6 +6,11 @@ import type {
   FeedbackSubmissionType,
 } from '@/types/account';
 import { notifyActionFeedback } from '@/lib/action-feedback';
+import {
+  encodeFeedbackImage,
+  isFeedbackImageType,
+  MAX_FEEDBACK_IMAGE_BYTES,
+} from '@/lib/feedback-attachment';
 
 const feedbackAreas: Array<{
   value: FeedbackFunctionalArea;
@@ -37,9 +42,67 @@ export function FeedbackSettingsSection({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [consented, setConsented] = useState(false);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachmentPreview, setAttachmentPreview] = useState<string | null>(
+    null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const attachmentPreviewRef = useRef<string | null>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(
+    () => () => {
+      if (attachmentPreviewRef.current) {
+        URL.revokeObjectURL(attachmentPreviewRef.current);
+      }
+    },
+    [],
+  );
+
+  const handleAttachmentChange = (file: File | null) => {
+    setError(null);
+    if (!file) {
+      if (attachmentPreviewRef.current) {
+        URL.revokeObjectURL(attachmentPreviewRef.current);
+        attachmentPreviewRef.current = null;
+      }
+      setAttachmentPreview(null);
+      setAttachment(null);
+      if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+      return;
+    }
+    if (!isFeedbackImageType(file.type)) {
+      if (attachmentPreviewRef.current) {
+        URL.revokeObjectURL(attachmentPreviewRef.current);
+        attachmentPreviewRef.current = null;
+      }
+      setAttachmentPreview(null);
+      setAttachment(null);
+      if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+      setError('Escolha uma imagem JPEG, PNG ou WebP.');
+      return;
+    }
+    if (file.size < 1 || file.size > MAX_FEEDBACK_IMAGE_BYTES) {
+      if (attachmentPreviewRef.current) {
+        URL.revokeObjectURL(attachmentPreviewRef.current);
+        attachmentPreviewRef.current = null;
+      }
+      setAttachmentPreview(null);
+      setAttachment(null);
+      if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+      setError('A imagem deve ter até 512 KiB.');
+      return;
+    }
+    if (attachmentPreviewRef.current) {
+      URL.revokeObjectURL(attachmentPreviewRef.current);
+    }
+    const previewUrl = URL.createObjectURL(file);
+    attachmentPreviewRef.current = previewUrl;
+    setAttachmentPreview(previewUrl);
+    setAttachment(file);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -49,15 +112,20 @@ export function FeedbackSettingsSection({
     setMessage(null);
     setError(null);
     try {
+      const encodedAttachment = attachment
+        ? await encodeFeedbackImage(attachment)
+        : undefined;
       await window.animonkey.account.submitFeedback({
         type,
         area,
         title,
         description,
         consentVersion: 'feedback-v2',
+        ...(encodedAttachment ? { attachment: encodedAttachment } : {}),
       });
       setTitle('');
       setDescription('');
+      handleAttachmentChange(null);
       setConsented(false);
       setMessage(
         'Feedback enviado. Obrigado por ajudar a melhorar o Animonkey.',
@@ -191,14 +259,58 @@ export function FeedbackSettingsSection({
             </span>
           </label>
 
+          <div className="flex flex-col gap-2 text-sm font-semibold">
+            <label htmlFor="feedback-image">Imagem opcional</label>
+            <input
+              ref={attachmentInputRef}
+              id="feedback-image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={submitting}
+              onChange={(event) =>
+                handleAttachmentChange(event.currentTarget.files?.[0] ?? null)
+              }
+              className="block w-full text-sm font-normal text-white/65 file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:text-sm file:font-semibold file:text-white hover:file:bg-white/15"
+            />
+            <p className="text-xs font-normal leading-relaxed text-white/45">
+              JPEG, PNG ou WebP, até 512 KiB. A imagem será guardada com o
+              feedback e apagada junto com ele após 180 dias.
+            </p>
+            {attachment && attachmentPreview && (
+              <div className="flex items-center gap-3 rounded-lg border border-white/10 p-3">
+                <img
+                  src={attachmentPreview}
+                  alt="Prévia da imagem anexada"
+                  className="size-16 rounded-md object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {attachment.name}
+                  </p>
+                  <p className="text-xs font-normal text-white/45">
+                    {(attachment.size / 1024).toFixed(0)} KiB
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleAttachmentChange(null)}
+                  className="min-h-9 rounded-md px-3 text-xs font-semibold text-white/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#70e793]"
+                >
+                  Remover
+                </button>
+              </div>
+            )}
+          </div>
+
           <p className="text-xs leading-relaxed text-white/45">
-            O envio guarda apenas o identificador da conta, tipo, área, título,
-            descrição e registro do consentimento. A equipe pode revisar e
-            transformar o envio em uma Issue do projeto para planejar correções;
-            a Issue não inclui identificadores da sua conta e fica visível a
-            quem tem acesso ao repositório. Os registros são apagados após 180
-            dias e aparecem na exportação da conta. Não inclua senhas, tokens,
-            dados pessoais nem URLs de streams.
+            O envio guarda o identificador da conta, tipo, área, título,
+            descrição, registro do consentimento e, se você anexar, uma imagem.
+            A equipe pode revisar e transformar o envio em uma Issue do projeto
+            para planejar correções; a Issue não inclui identificadores da sua
+            conta e fica visível a quem tem acesso ao repositório. Os registros
+            são apagados após 180 dias e aparecem na exportação da conta. Não
+            inclua senhas, tokens, dados pessoais nem URLs de streams.
           </p>
 
           <label className="flex items-start gap-3 text-sm leading-relaxed text-white/70">

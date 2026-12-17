@@ -16,6 +16,7 @@ import { registerScreenshotSearchIpc } from './electron/screenshot-search';
 import { registerDesktopNotificationIpc } from './electron/desktop-notifications';
 import { registerRemoteNotificationFeedIpc } from './electron/remote-notification-feed';
 import { getTaizenMetadata } from './electron/taizen-artwork';
+import { isFeedbackImageAttachment } from './lib/feedback-attachment';
 import type {
   AccountCredentials,
   ActivityFeedCursor,
@@ -351,7 +352,9 @@ function isFeedbackSubmissionInput(
     typeof input.description === 'string' &&
     input.description.trim().length >= 1 &&
     input.description.trim().length <= 2000 &&
-    input.consentVersion === 'feedback-v2'
+    input.consentVersion === 'feedback-v2' &&
+    (input.attachment === undefined ||
+      isFeedbackImageAttachment(input.attachment))
   );
 }
 
