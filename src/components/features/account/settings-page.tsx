@@ -69,17 +69,44 @@ import { notifyActionFeedback } from '@/lib/action-feedback';
 import { SettingsDebugPanel } from './settings-debug-panel';
 import { FeedbackSettingsSection } from './feedback-settings-section';
 
+const settingsSectionGroups = [
+  {
+    label: 'Conta',
+    sections: [
+      { id: 'account', label: 'Conta', icon: UserRound },
+      { id: 'feedback', label: 'Feedback', icon: MessageSquareText },
+    ],
+  },
+  {
+    label: 'Experiência',
+    sections: [
+      { id: 'privacy', label: 'Privacidade', icon: Shield },
+      { id: 'notifications', label: 'Notificações', icon: Bell },
+      { id: 'preferences', label: 'Preferências', icon: Languages },
+      { id: 'captions', label: 'Reprodução', icon: Captions },
+    ],
+  },
+  {
+    label: 'Personalização',
+    sections: [
+      { id: 'shortcuts', label: 'Atalhos', icon: Keyboard },
+      { id: 'navigation', label: 'Navegação', icon: ArrowUpDown },
+    ],
+  },
+  {
+    label: 'Dados e diagnóstico',
+    sections: [
+      { id: 'diagnostics', label: 'Diagnóstico', icon: Bug },
+      { id: 'backup', label: 'Backup', icon: HardDrive },
+    ],
+  },
+] as const;
+
 const settingsSections = [
-  { id: 'account', label: 'Conta', icon: UserRound },
-  { id: 'feedback', label: 'Feedback', icon: MessageSquareText },
-  { id: 'privacy', label: 'Privacidade', icon: Shield },
-  { id: 'notifications', label: 'Notificações', icon: Bell },
-  { id: 'preferences', label: 'Preferências', icon: Languages },
-  { id: 'shortcuts', label: 'Atalhos', icon: Keyboard },
-  { id: 'navigation', label: 'Navegação', icon: ArrowUpDown },
-  { id: 'diagnostics', label: 'Debug', icon: Bug },
-  { id: 'captions', label: 'Áudio e legendas', icon: Captions },
-  { id: 'backup', label: 'Backup', icon: HardDrive },
+  ...settingsSectionGroups[0].sections,
+  ...settingsSectionGroups[1].sections,
+  ...settingsSectionGroups[2].sections,
+  ...settingsSectionGroups[3].sections,
 ] as const;
 
 type SettingsSectionId = (typeof settingsSections)[number]['id'];
@@ -212,6 +239,29 @@ export function SettingsPage() {
   const [activeSettingsSection, setActiveSettingsSection] =
     useState<SettingsSectionId>('account');
   const settingsTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  useEffect(() => {
+    const openRequestedSection = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const section = event.detail as unknown;
+      if (
+        typeof section !== 'string' ||
+        !settingsSections.some((item) => item.id === section)
+      )
+        return;
+      const index = settingsSections.findIndex((item) => item.id === section);
+      setActiveSettingsSection(section as SettingsSectionId);
+      requestAnimationFrame(() => settingsTabRefs.current[index]?.focus());
+    };
+    window.addEventListener(
+      'animonkey:settings-section-requested',
+      openRequestedSection,
+    );
+    return () =>
+      window.removeEventListener(
+        'animonkey:settings-section-requested',
+        openRequestedSection,
+      );
+  }, []);
   const [accountBusy, setAccountBusy] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [accountMessage, setAccountMessage] = useState<string | null>(null);
@@ -870,9 +920,9 @@ export function SettingsPage() {
   };
 
   return (
-    <section className="settings-page mx-auto grid w-full max-w-[1320px] grid-cols-[148px_minmax(0,1fr)] gap-4 sm:grid-cols-[168px_minmax(0,1fr)] sm:gap-6 xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-8">
+    <section className="settings-page mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:gap-6 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8">
       <aside className="min-w-0">
-        <div className="sticky top-[calc(var(--app-header-height)+1rem)]">
+        <div className="md:sticky md:top-[calc(var(--app-header-height)+1rem)]">
           <p className="mb-3 px-3 text-[11px] font-bold tracking-[0.16em] text-white/35 uppercase">
             Configurações
           </p>
@@ -880,42 +930,63 @@ export function SettingsPage() {
             role="tablist"
             aria-label="Seções de configurações"
             aria-orientation="vertical"
-            className="flex flex-col gap-1"
+            className="flex gap-3 overflow-x-auto pb-2 md:flex-col md:gap-2 md:overflow-visible md:pb-0"
           >
-            {settingsSections.map(({ id, label, icon: Icon }, index) => {
-              const isActive = activeSettingsSection === id;
-              return (
-                <button
-                  key={id}
-                  ref={(element) => {
-                    settingsTabRefs.current[index] = element;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`settings-tab-${id}`}
-                  aria-controls={`settings-panel-${id}`}
-                  aria-selected={isActive}
-                  tabIndex={isActive ? 0 : -1}
-                  onClick={() => setActiveSettingsSection(id)}
-                  onKeyDown={(event) => handleSettingsTabKeyDown(event, index)}
-                  className={`relative flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] sm:text-sm ${isActive ? 'border-white/[0.06] bg-white/[0.055] text-white' : 'border-transparent text-white/50 hover:bg-white/[0.035] hover:text-white/85'}`}
+            {settingsSectionGroups.map((group) => (
+              <div
+                key={group.label}
+                role="presentation"
+                className="flex shrink-0 gap-1 border-r border-white/[0.07] pr-2 last:border-0 md:flex-col md:gap-1 md:border-0 md:pr-0"
+              >
+                <p
+                  aria-hidden="true"
+                  className="hidden px-3 pb-1 text-[10px] font-bold tracking-[0.14em] text-white/30 uppercase md:block"
                 >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-2 bottom-2 left-0 w-0.5 rounded-r-full bg-[#49d77a]"
-                    />
-                  )}
-                  <Icon
-                    size={17}
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                    className={isActive ? 'text-[#70e793]' : 'text-white/40'}
-                  />
-                  <span className="truncate">{label}</span>
-                </button>
-              );
-            })}
+                  {group.label}
+                </p>
+                {group.sections.map(({ id, label, icon: Icon }) => {
+                  const index = settingsSections.findIndex(
+                    (item) => item.id === id,
+                  );
+                  const isActive = activeSettingsSection === id;
+                  return (
+                    <button
+                      key={id}
+                      ref={(element) => {
+                        settingsTabRefs.current[index] = element;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`settings-tab-${id}`}
+                      aria-controls={`settings-panel-${id}`}
+                      aria-selected={isActive}
+                      tabIndex={isActive ? 0 : -1}
+                      onClick={() => setActiveSettingsSection(id)}
+                      onKeyDown={(event) =>
+                        handleSettingsTabKeyDown(event, index)
+                      }
+                      className={`relative flex min-h-10 w-auto shrink-0 items-center gap-2 rounded-lg border px-3 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] md:min-h-11 md:w-full md:gap-3 md:px-3 md:text-sm ${isActive ? 'border-white/[0.06] bg-white/[0.055] text-white' : 'border-transparent text-white/50 hover:bg-white/[0.035] hover:text-white/85'}`}
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-2 bottom-2 left-0 w-0.5 rounded-r-full bg-[#49d77a]"
+                        />
+                      )}
+                      <Icon
+                        size={17}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                        className={
+                          isActive ? 'text-[#70e793]' : 'text-white/40'
+                        }
+                      />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
       </aside>
