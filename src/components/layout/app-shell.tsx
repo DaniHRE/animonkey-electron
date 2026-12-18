@@ -16,6 +16,7 @@ import {
   Menu,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -1217,18 +1218,32 @@ export function AppShell() {
                 ref={profileMenuTriggerRef}
                 type="button"
                 className="app-header__account"
-                aria-label={`Abrir menu do perfil${session?.user.name ? ` de ${session.user.name}` : ''}`}
+                aria-label={`Abrir menu do perfil${session?.user.name ? ` de ${session.user.name}` : ''}${session?.role === 'admin' ? ', administrador' : ''}`}
                 aria-haspopup="menu"
                 aria-expanded={profileMenuOpen}
                 aria-controls="app-profile-menu"
                 onClick={() => setProfileMenuOpen((isOpen) => !isOpen)}
-                title="Menu do perfil"
+                title={
+                  session?.role === 'admin'
+                    ? 'Conta de administrador'
+                    : 'Menu do perfil'
+                }
               >
-                <ProfileAvatar
-                  image={session?.user.image ?? null}
-                  name={session?.user.name ?? null}
-                  className="app-header__account-avatar"
-                />
+                <span className="app-header__account-avatar-wrap">
+                  <ProfileAvatar
+                    image={session?.user.image ?? null}
+                    name={session?.user.name ?? null}
+                    className="app-header__account-avatar"
+                  />
+                  {session?.role === 'admin' && (
+                    <span
+                      className="app-header__account-admin-badge"
+                      aria-hidden="true"
+                    >
+                      <ShieldCheck size={10} strokeWidth={2.7} />
+                    </span>
+                  )}
+                </span>
                 <span className="app-header__account-name">
                   {session?.user.name ?? 'Perfil'}
                 </span>
@@ -1261,7 +1276,14 @@ export function AppShell() {
                       className="app-header__profile-summary-avatar"
                     />
                     <span className="app-header__profile-summary-copy">
-                      <strong>{session?.user.name ?? 'Visitante'}</strong>
+                      <span className="app-header__profile-summary-name">
+                        <strong>{session?.user.name ?? 'Visitante'}</strong>
+                        {session?.role === 'admin' && (
+                          <span className="app-header__profile-admin-label">
+                            ADMIN
+                          </span>
+                        )}
+                      </span>
                       <span>
                         {session?.user.email ?? 'Sem conta conectada'}
                       </span>

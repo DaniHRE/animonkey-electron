@@ -572,6 +572,27 @@
   font-size: 11px;
 }
 
+.app-header__account-avatar-wrap {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+}
+
+.app-header__account-admin-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  border: 2px solid #101111;
+  border-radius: 50%;
+  background: #49d77a;
+  color: #09200f;
+}
+
 .app-header__account-name {
   max-width: 110px;
   overflow: hidden;
@@ -579,6 +600,17 @@
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-header__profile-admin-label {
+  border: 1px solid rgb(73 215 122 / 32%);
+  border-radius: 4px;
+  background: rgb(73 215 122 / 10%);
+  color: #78e99a;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
 }
 
 .app-header__account-chevron {
@@ -628,8 +660,8 @@
   gap: 3px;
 }
 
-.app-header__profile-summary-copy strong,
-.app-header__profile-summary-copy span {
+.app-header__profile-summary-name,
+.app-header__profile-summary-copy > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -640,7 +672,19 @@
   font-size: 13px;
 }
 
-.app-header__profile-summary-copy span {
+.app-header__profile-summary-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.app-header__profile-admin-label {
+  flex: 0 0 auto;
+  padding: 3px 4px;
+}
+
+.app-header__profile-summary-copy > span:last-child {
   color: rgb(255 255 255 / 45%);
   font-size: 11px;
 }

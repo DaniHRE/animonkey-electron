@@ -10,8 +10,11 @@ export interface AccountUser {
   image: string | null;
 }
 
+export type AccountRole = 'user' | 'admin';
+
 export interface AccountSession {
   user: AccountUser;
+  role: AccountRole;
   expiresAt: string;
 }
 

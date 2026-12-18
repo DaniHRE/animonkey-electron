@@ -290,6 +290,14 @@ async function getUserById(userId: string): Promise<UserRecord> {
   return user;
 }
 
+async function getUserRole(userId: string): Promise<'user' | 'admin'> {
+  const { data, error } = await admin.rpc('desktop_get_user_role', {
+    p_user_id: userId,
+  });
+  if (error) throw new ApiError(503, 'service_unavailable');
+  return data === 'admin' ? 'admin' : 'user';
+}
+
 function publicUser(user: UserRecord) {
   return { id: user.id, email: user.email, name: user.name, image: user.image };
 }
@@ -299,6 +307,7 @@ async function createSession(
   deviceId: string,
   deviceName: string,
 ): Promise<Response> {
+  const role = await getUserRole(user.id);
   const revoked = await admin.rpc('desktop_revoke_device_sessions', {
     p_device_id: deviceId,
   });
@@ -327,6 +336,7 @@ async function createSession(
     refreshToken,
     refreshTokenExpiresAt: refreshExpiresAt,
     user: publicUser(user),
+    role,
   });
 }
 
@@ -409,12 +419,14 @@ async function refresh(body: JsonObject): Promise<Response> {
   }
 
   const user = await getUserById(rotated.user_id);
+  const role = await getUserRole(rotated.user_id);
   return response(200, {
     accessToken,
     accessTokenExpiresAt: accessExpiresAt,
     refreshToken: newRefreshToken,
     refreshTokenExpiresAt: refreshExpiresAt,
     user: publicUser(user),
+    role,
   });
 }
 
@@ -1451,7 +1463,11 @@ async function handle(request: Request): Promise<Response> {
 
   if (action === 'session') {
     const auth = await authenticate(request);
-    return response(200, { user: publicUser(await getUserById(auth.userId)) });
+    const [user, role] = await Promise.all([
+      getUserById(auth.userId),
+      getUserRole(auth.userId),
+    ]);
+    return response(200, { user: publicUser(user), role });
   }
 
   const auth = await authenticate(request);

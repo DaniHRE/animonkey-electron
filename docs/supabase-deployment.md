@@ -6,7 +6,7 @@ The app-specific steps target a managed Supabase project. Running the Supabase p
 
 ## Migration history and bootstrap prerequisite
 
-**Current deployment status (last checked 2026-12-17):** The active `animonkey` project has 14 recorded migrations. Feedback tracking (`20261217221200_feedback_submission_tracking`) and image attachments (`20261217221215_feedback_submission_images`) were applied and verified. The `desktop-api` Edge Function is active at version 12 with gateway JWT verification disabled, preserving its existing setting. Version 12 adds the authenticated feedback list and update actions and validates optional image attachments.
+**Current deployment status (last checked 2026-12-18):** The active `animonkey` project has 18 recorded migrations, matching all local migration filenames. The 2 MiB feedback-image constraint (`20261218102116_feedback_submission_image_limit`), feedback quota (`20261218125810_feedback_admin_quota`), role-based authorization (`20261218155852_role_based_authorization`), and server-only role lookup (`20261218161137_server_user_role_lookup`) are applied. Ordinary accounts may submit up to five feedback items per rolling 24 hours. Two owner-authorized accounts have the `admin` role in `private.user_roles`; that role currently exempts them from the feedback quota only. The table has RLS enabled, no client-role table grants, and only `service_role` can read it. The `desktop-api` Edge Function is active at version 13 with gateway JWT verification disabled, preserving its existing setting. Version 13 returns the server-resolved role with login, registration, refresh, and authenticated session responses.
 
 **Production read-only status (last checked 2026-12-10):** The active `animonkey` project has 12 migration-ledger entries, and the repository has 12 tracked migration files. All 12 version/name pairs match. The SQL body comparison from 2026-12-09 normalized CRLF/LF line endings and trailing whitespace; it was not byte-for-byte. The older 12-remote-versus-9-local snapshot was reconciled locally in commit `927e4d2`: three missing baseline files were restored from SQL recorded in the remote ledger, and four filenames were corrected to their applied remote versions.
 
@@ -22,16 +22,16 @@ The steps below document the required deployment order. The bootstrap script and
 
 ## Current connected project
 
-The project status, migration ledger, and Edge Function were verified through Supabase MCP on 2026-12-17:
+The project status, migration ledger, and Edge Function were verified through Supabase MCP on 2026-12-18:
 
 - Project name: `animonkey`
 - Region: `sa-east-1` (São Paulo)
 - Project status: active and healthy
 - Organization plan: Free (last checked 2026-11-26)
 - Database engine: PostgreSQL `17.11.0.003` (PostgreSQL 17)
-- Edge Functions: `desktop-api` is active at version 12, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
+- Edge Functions: `desktop-api` is active at version 13, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
 
-The connected database records 14 unique migrations, and all 14 remote version/name pairs match the local migration filenames. Read-only verification confirmed the feedback columns and RPC permissions after the two migrations were applied.
+The connected database records 18 unique migrations, and all 18 remote version/name pairs match the local migration filenames. Read-only verification confirmed the five-submission quota, two `admin` role assignments, service-role-only access to `private.user_roles` and its role lookup, and the 2 MiB feedback-image constraint. The role lookup migration was applied using Supabase CLI 3.5.0, which recorded the checked-in migration version directly.
 
 ### Changes in the 1.1.0 Supabase scope
 
