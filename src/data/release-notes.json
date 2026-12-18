@@ -1,8 +1,8 @@
 {
   "1.4.2": {
     "eyebrow": "ATUALIZAÇÃO 1.4.2",
-    "title": "Feedbacks com mais espaço e contas mais claras.",
-    "summary": "Usuários comuns podem enviar até cinco feedbacks em 24 horas, anexar imagens maiores e identificar contas administrativas pelo perfil.",
+    "title": "Mais controle no player e melhorias nos feedbacks.",
+    "summary": "Personalize os atalhos do player, mantenha as faixas disponíveis ao trocar de fonte e envie feedbacks com imagens maiores.",
     "highlights": [
       {
         "icon": "discover",
@@ -18,16 +18,29 @@
         "icon": "sync",
         "title": "Indicador de administrador",
         "description": "Contas administrativas mostram um pequeno escudo ao lado do avatar e podem enviar feedbacks sem o limite comum."
+      },
+      {
+        "icon": "play",
+        "title": "Player mais pessoal",
+        "description": "Configure os atalhos e preserve as opções de áudio e legenda ao trocar de fonte."
       }
     ],
     "githubRelease": {
       "summary": "Animonkey 1.4.2 increases the ordinary feedback quota to five submissions per rolling 24 hours, raises image attachments to 2 MiB, and adds a server-backed admin indicator.",
       "sections": [
         {
+          "title": "Player and preferences",
+          "details": [
+            "Configure player keyboard shortcuts, including controls that work when the video surface is not focused.",
+            "Keep all available audio and subtitle tracks when switching providers, including Brazilian Portuguese and ASS tracks.",
+            "Group General, Playback, and Shortcuts in Preferences, and reorder sidebar destinations by dragging them."
+          ]
+        },
+        {
           "title": "Feedback submissions",
           "details": [
-            "Ordinary accounts can submit up to five feedback items in a rolling 24-hour period. Server-designated administrators are exempt from this feedback quota.",
-            "Attach an optional JPEG, PNG, or WebP image up to 2 MiB. Existing consent, privacy, and 180-day retention rules continue to apply."
+            "Edit the category of an eligible submission, paste an image into the form, and attach an optional JPEG, PNG, or WebP image up to 2 MiB.",
+            "Ordinary accounts can submit up to five feedback items in a rolling 24-hour period. Server-designated administrators are exempt from this feedback quota. Existing consent, privacy, and 180-day retention rules continue to apply."
           ]
         },
         {
