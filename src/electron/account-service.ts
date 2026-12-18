@@ -7,6 +7,7 @@ import type {
   AccountDataExport,
   AccountCredentials,
   AccountRegistration,
+  AccountRole,
   AccountSession,
   AccountUser,
   ActivityFeedCursor,
@@ -30,6 +31,7 @@ declare const __SUPABASE_PUBLISHABLE_KEY__: string;
 
 interface InternalSession {
   user: AccountUser | null;
+  role: AccountRole | null;
   deviceId: string;
   refreshToken: string;
   accessToken: string | null;
@@ -40,6 +42,7 @@ interface StoredSession {
   deviceId: string;
   refreshToken: string;
   user?: AccountUser | null;
+  role?: AccountRole;
 }
 
 interface AuthResponse {
@@ -47,6 +50,7 @@ interface AuthResponse {
   accessTokenExpiresAt: string;
   refreshToken: string;
   user: AccountUser;
+  role: AccountRole;
 }
 
 type ApiResponse = Record<string, unknown>;
@@ -78,19 +82,25 @@ function isAccountUser(value: unknown): value is AccountUser {
   );
 }
 
+function isAccountRole(value: unknown): value is AccountRole {
+  return value === 'user' || value === 'admin';
+}
+
 function parseAuthResponse(value: unknown): AuthResponse {
   const body = asObject(value);
+  const role = body?.role;
   if (
     typeof body?.accessToken !== 'string' ||
     typeof body.accessTokenExpiresAt !== 'string' ||
     typeof body.refreshToken !== 'string' ||
-    !isAccountUser(body.user)
+    !isAccountUser(body.user) ||
+    (role !== undefined && !isAccountRole(role))
   ) {
     throw new AccountServiceError(
       'O serviço de conta retornou uma resposta inválida.',
     );
   }
-  return body as unknown as AuthResponse;
+  return { ...body, role: role ?? 'user' } as unknown as AuthResponse;
 }
 
 function getFriendlyError(
@@ -99,7 +109,7 @@ function getFriendlyError(
   action: string,
 ): string {
   if (code === 'too_many_feedback_submissions') {
-    return 'Você já enviou três mensagens nas últimas 24 horas. Tente novamente mais tarde.';
+    return 'Você já enviou cinco mensagens nas últimas 24 horas. Tente novamente mais tarde.';
   }
   if (code === 'invalid_feedback') {
     return 'Confira os campos do feedback e tente novamente.';
@@ -236,6 +246,7 @@ class DesktopAccountService {
 
       this.session = {
         user: isAccountUser(saved.user) ? saved.user : null,
+        role: isAccountRole(saved.role) ? saved.role : null,
         deviceId: saved.deviceId,
         refreshToken: saved.refreshToken,
         accessToken: null,
@@ -259,6 +270,7 @@ class DesktopAccountService {
       deviceId: this.session.deviceId,
       refreshToken: this.session.refreshToken,
       user: this.session.user,
+      ...(this.session.role ? { role: this.session.role } : {}),
     } satisfies StoredSession);
     const encrypted = safeStorage.encryptString(serialized).toString('base64');
     const directory = path.dirname(this.sessionPath);
@@ -328,12 +340,17 @@ class DesktopAccountService {
     }
     this.session = {
       user: response.user,
+      role: response.role,
       deviceId,
       refreshToken: response.refreshToken,
       accessToken: response.accessToken,
       accessExpiresAt: expiresAt,
     };
-    return { user: response.user, expiresAt: response.accessTokenExpiresAt };
+    return {
+      user: response.user,
+      role: response.role,
+      expiresAt: response.accessTokenExpiresAt,
+    };
   }
 
   async register(input: AccountRegistration): Promise<AccountSession> {
@@ -443,6 +460,20 @@ class DesktopAccountService {
   async getSession(): Promise<AccountSession | null> {
     await this.ensureInitialized();
     if (!this.session) return null;
+    if (this.session.role === null) {
+      const cachedUser = this.session.user;
+      try {
+        if (!(await this.refreshSession())) return null;
+      } catch {
+        return cachedUser
+          ? {
+              user: cachedUser,
+              role: 'user',
+              expiresAt: new Date(0).toISOString(),
+            }
+          : null;
+      }
+    }
     if (
       !this.session.accessToken ||
       this.session.accessExpiresAt <= Date.now() + 30_000
@@ -451,6 +482,7 @@ class DesktopAccountService {
       if (user) {
         const cachedSession = {
           user,
+          role: this.session.role ?? 'user',
           expiresAt: new Date(this.session.accessExpiresAt).toISOString(),
         };
         void this.refreshSession().catch(() => undefined);
@@ -460,13 +492,18 @@ class DesktopAccountService {
         if (!(await this.refreshSession())) return null;
       } catch {
         return this.session.user
-          ? { user: this.session.user, expiresAt: new Date(0).toISOString() }
+          ? {
+              user: this.session.user,
+              role: this.session.role ?? 'user',
+              expiresAt: new Date(0).toISOString(),
+            }
           : null;
       }
     }
     if (!this.session?.user || !this.session.accessToken) return null;
     return {
       user: this.session.user,
+      role: this.session.role ?? 'user',
       expiresAt: new Date(this.session.accessExpiresAt).toISOString(),
     };
   }

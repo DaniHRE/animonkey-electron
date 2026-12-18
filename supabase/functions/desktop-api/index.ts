@@ -5,6 +5,9 @@ const ACCESS_TTL_MS = 10 * 60 * 1000;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_FEEDBACK_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_FEEDBACK_IMAGE_BASE64_CHARS =
+  4 * Math.ceil(MAX_FEEDBACK_IMAGE_BYTES / 3);
 const encoder = new TextEncoder();
 const PROVIDER_FAILURE_IDS = new Set([
   'reanime',
@@ -287,6 +290,14 @@ async function getUserById(userId: string): Promise<UserRecord> {
   return user;
 }
 
+async function getUserRole(userId: string): Promise<'user' | 'admin'> {
+  const { data, error } = await admin.rpc('desktop_get_user_role', {
+    p_user_id: userId,
+  });
+  if (error) throw new ApiError(503, 'service_unavailable');
+  return data === 'admin' ? 'admin' : 'user';
+}
+
 function publicUser(user: UserRecord) {
   return { id: user.id, email: user.email, name: user.name, image: user.image };
 }
@@ -296,6 +307,7 @@ async function createSession(
   deviceId: string,
   deviceName: string,
 ): Promise<Response> {
+  const role = await getUserRole(user.id);
   const revoked = await admin.rpc('desktop_revoke_device_sessions', {
     p_device_id: deviceId,
   });
@@ -324,6 +336,7 @@ async function createSession(
     refreshToken,
     refreshTokenExpiresAt: refreshExpiresAt,
     user: publicUser(user),
+    role,
   });
 }
 
@@ -406,12 +419,14 @@ async function refresh(body: JsonObject): Promise<Response> {
   }
 
   const user = await getUserById(rotated.user_id);
+  const role = await getUserRole(rotated.user_id);
   return response(200, {
     accessToken,
     accessTokenExpiresAt: accessExpiresAt,
     refreshToken: newRefreshToken,
     refreshTokenExpiresAt: refreshExpiresAt,
     user: publicUser(user),
+    role,
   });
 }
 
@@ -1265,14 +1280,14 @@ async function feedbackSubmit(
   } else {
     const image = asObject(attachment);
     const contentType = stringField(image.contentType, 32);
-    const base64 = stringField(image.base64, 699052);
+    const base64 = stringField(image.base64, MAX_FEEDBACK_IMAGE_BASE64_CHARS);
     const sizeBytes = image.sizeBytes;
     if (
       !['image/jpeg', 'image/png', 'image/webp'].includes(contentType) ||
       typeof sizeBytes !== 'number' ||
       !Number.isSafeInteger(sizeBytes) ||
       sizeBytes < 1 ||
-      sizeBytes > 512 * 1024 ||
+      sizeBytes > MAX_FEEDBACK_IMAGE_BYTES ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)
     ) {
       throw new ApiError(400, 'invalid_feedback_attachment');
@@ -1357,11 +1372,31 @@ async function feedbackUpdate(
   ) {
     throw new ApiError(400, 'invalid_feedback');
   }
+  const area = stringField(submission.area, 32);
+  if (
+    ![
+      'discovery',
+      'catalog',
+      'player',
+      'library',
+      'account',
+      'notifications',
+      'interface',
+      'other',
+    ].includes(area)
+  ) {
+    throw new ApiError(400, 'invalid_feedback');
+  }
   const title = stringField(submission.title, 120);
   const description = stringField(submission.description, 2000);
   const { data, error } = await admin
     .from('feedback_submissions')
-    .update({ title, description, updated_at: new Date().toISOString() })
+    .update({
+      functional_area: area,
+      title,
+      description,
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', id)
     .eq('user_id', userId)
     .eq('status', 'submitted')
@@ -1428,7 +1463,11 @@ async function handle(request: Request): Promise<Response> {
 
   if (action === 'session') {
     const auth = await authenticate(request);
-    return response(200, { user: publicUser(await getUserById(auth.userId)) });
+    const [user, role] = await Promise.all([
+      getUserById(auth.userId),
+      getUserRole(auth.userId),
+    ]);
+    return response(200, { user: publicUser(user), role });
   }
 
   const auth = await authenticate(request);

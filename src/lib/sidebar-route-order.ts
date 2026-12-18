@@ -103,20 +103,18 @@ export function isSidebarRouteOrder(
   );
 }
 
-export function moveSidebarRoute<T extends SidebarRouteId>(
+export function reorderSidebarRoute<T extends SidebarRouteId>(
   order: readonly T[],
-  routeId: T,
-  direction: -1 | 1,
+  sourceId: T,
+  targetId: T,
 ): T[] | null {
-  const currentIndex = order.indexOf(routeId);
-  const nextIndex = currentIndex + direction;
-  if (currentIndex < 0 || nextIndex < 0 || nextIndex >= order.length)
+  const sourceIndex = order.indexOf(sourceId);
+  const targetIndex = order.indexOf(targetId);
+  if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex)
     return null;
 
   const nextOrder = [...order];
-  [nextOrder[currentIndex], nextOrder[nextIndex]] = [
-    nextOrder[nextIndex],
-    nextOrder[currentIndex],
-  ];
+  const [movedId] = nextOrder.splice(sourceIndex, 1);
+  nextOrder.splice(targetIndex, 0, movedId);
   return nextOrder;
 }

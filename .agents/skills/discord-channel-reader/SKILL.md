@@ -25,6 +25,7 @@ Use the configured Discord MCP to inspect the private testers channel and reconc
 ## Attachments
 
 - The current MCP returns attachment filenames only; it does not return attachment URLs or file bytes. A filename is not evidence of an attachment's contents.
+- When `$feedback-to-github-issue` is preparing an issue from a Discord message with an image attachment, that workflow may inspect the selected image so it can show the exact preview and request approval to share it. This does not authorize uploading it to GitHub; the user must approve the exact image with the exact issue draft first.
 - Fetch attachment content only when the user explicitly asks to inspect it or the selected request depends on the attachment. Use the exact message ID and filename returned by the MCP, then issue a read-only GET for that message through the local Discord reader configuration. Do not print, copy, or expose the bot token.
 - Verify the fetched message ID and configured channel, match the exact filename, and accept only HTTPS URLs from `cdn.discordapp.com` or `media.discordapp.net`. Enforce a 15 MiB limit, a timeout, and matching content type and file signature before opening an attachment. Save temporary files outside the repository and never commit them.
 - For images, inspect the actual bytes with an image-capable tool. For video or other files, use an available safe preview or frame-extraction workflow; if none is available, ask the user to attach the file directly. A filename, URL, or unrendered binary is not evidence that its contents were analyzed.

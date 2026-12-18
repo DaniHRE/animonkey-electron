@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, KeyboardEvent } from 'react';
+import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react';
 import type {
   AccountSession,
   FeedbackFunctionalArea,
@@ -71,6 +71,7 @@ export function FeedbackSettingsSection({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyRevision, setHistoryRevision] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editArea, setEditArea] = useState<FeedbackFunctionalArea>('other');
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
@@ -151,7 +152,7 @@ export function FeedbackSettingsSection({
       setAttachmentPreview(null);
       setAttachment(null);
       if (attachmentInputRef.current) attachmentInputRef.current.value = '';
-      setError('A imagem deve ter até 512 KiB.');
+      setError('A imagem deve ter até 2 MiB.');
       return;
     }
     if (attachmentPreviewRef.current) {
@@ -161,6 +162,19 @@ export function FeedbackSettingsSection({
     attachmentPreviewRef.current = previewUrl;
     setAttachmentPreview(previewUrl);
     setAttachment(file);
+  };
+
+  const handlePasteImage = (event: ClipboardEvent<HTMLFormElement>) => {
+    if (submitting) return;
+    const file = Array.from(event.clipboardData.items)
+      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .find((item): item is File => item !== null);
+    if (!file) return;
+
+    event.preventDefault();
+    if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+    handleAttachmentChange(file);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -311,6 +325,7 @@ export function FeedbackSettingsSection({
           >
             <form
               onSubmit={handleSubmit}
+              onPaste={handlePasteImage}
               className="flex max-w-3xl flex-col gap-5 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 sm:p-6"
             >
               <div className="grid gap-5 sm:grid-cols-2">
@@ -394,8 +409,9 @@ export function FeedbackSettingsSection({
                   className="block w-full text-sm font-normal text-white/65 file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:text-sm file:font-semibold file:text-white hover:file:bg-white/15"
                 />
                 <p className="text-xs font-normal leading-relaxed text-white/45">
-                  JPEG, PNG ou WebP, até 512 KiB. A imagem será guardada com o
-                  feedback e apagada junto com ele após 180 dias.
+                  JPEG, PNG ou WebP, até 2 MiB. A imagem será guardada com o
+                  feedback e apagada junto com ele após 180 dias. Você também
+                  pode colar uma imagem aqui com Ctrl+V ou ⌘+V.
                 </p>
                 {attachment && attachmentPreview && (
                   <div className="flex items-center gap-3 rounded-lg border border-white/10 p-3">
@@ -528,6 +544,24 @@ export function FeedbackSettingsSection({
                     {editingId === submission.id ? (
                       <div className="mt-4 flex flex-col gap-3">
                         <label className="flex flex-col gap-2 text-sm font-semibold">
+                          Área
+                          <select
+                            value={editArea}
+                            onChange={(event) =>
+                              setEditArea(
+                                event.target.value as FeedbackFunctionalArea,
+                              )
+                            }
+                            className="min-h-10 rounded-lg border border-white/10 bg-[#17191d] px-3 text-sm text-white outline-none focus-visible:border-[#49d77a] focus-visible:ring-2 focus-visible:ring-[#49d77a]/30"
+                          >
+                            {feedbackAreas.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="flex flex-col gap-2 text-sm font-semibold">
                           Título
                           <input
                             required
@@ -577,6 +611,7 @@ export function FeedbackSettingsSection({
                               void window.animonkey.account
                                 .updateFeedbackSubmission({
                                   id: submission.id,
+                                  area: editArea,
                                   title: editTitle,
                                   description: editDescription,
                                 })
@@ -613,6 +648,7 @@ export function FeedbackSettingsSection({
                             type="button"
                             onClick={() => {
                               setEditingId(submission.id);
+                              setEditArea(submission.area);
                               setEditTitle(submission.title);
                               setEditDescription(submission.description);
                               setHistoryError(null);

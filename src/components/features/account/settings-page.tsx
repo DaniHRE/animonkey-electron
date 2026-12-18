@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   Bell,
   Bug,
-  Captions,
   Cloud,
   Download,
   HardDrive,
-  Keyboard,
   Languages,
   LogOut,
   MessageSquareText,
@@ -55,12 +50,15 @@ import {
 } from '@/lib/keyboard-shortcuts';
 import type { ShortcutCommandId } from '@/lib/keyboard-shortcuts';
 import {
-  DEFAULT_SIDEBAR_ROUTE_ORDER,
-  moveSidebarRoute,
-  normalizeSidebarRouteOrder,
-  SIDEBAR_ORDER_PREFERENCE_KEY,
-} from '@/lib/sidebar-route-order';
-import type { SidebarRouteId } from '@/lib/sidebar-route-order';
+  createPlayerShortcutBinding,
+  DEFAULT_PLAYER_SHORTCUT_PREFERENCES,
+  findPlayerShortcutCollision,
+  formatPlayerShortcutBinding,
+  normalizePlayerShortcutPreferences,
+  PLAYER_SHORTCUT_COMMANDS,
+  PLAYER_SHORTCUT_PREFERENCE_KEY,
+} from '@/lib/player-keyboard-shortcuts';
+import type { PlayerShortcutCommandId } from '@/lib/player-keyboard-shortcuts';
 import {
   exportLocalBackup,
   importLocalBackup,
@@ -83,14 +81,6 @@ const settingsSectionGroups = [
       { id: 'privacy', label: 'Privacidade', icon: Shield },
       { id: 'notifications', label: 'Notificações', icon: Bell },
       { id: 'preferences', label: 'Preferências', icon: Languages },
-      { id: 'captions', label: 'Reprodução', icon: Captions },
-    ],
-  },
-  {
-    label: 'Personalização',
-    sections: [
-      { id: 'shortcuts', label: 'Atalhos', icon: Keyboard },
-      { id: 'navigation', label: 'Navegação', icon: ArrowUpDown },
     ],
   },
   {
@@ -106,24 +96,17 @@ const settingsSections = [
   ...settingsSectionGroups[0].sections,
   ...settingsSectionGroups[1].sections,
   ...settingsSectionGroups[2].sections,
-  ...settingsSectionGroups[3].sections,
 ] as const;
 
 type SettingsSectionId = (typeof settingsSections)[number]['id'];
 
-const sidebarRouteLabels: Record<SidebarRouteId, string> = {
-  schedule: 'Agenda',
-  activity: 'Feed',
-  updates: 'Lançamentos',
-  trending: 'Em alta',
-  'continue-watching': 'Continuar assistindo',
-  'watch-later': 'Assistir Depois',
-};
-
-const sidebarOrderSections = [
-  { id: 'primary', title: 'Navegação principal' },
-  { id: 'more', title: 'Mais opções' },
+const preferenceTabs = [
+  { id: 'general', label: 'Geral' },
+  { id: 'playback', label: 'Reprodução' },
+  { id: 'shortcuts', label: 'Atalhos' },
 ] as const;
+
+type PreferenceTabId = (typeof preferenceTabs)[number]['id'];
 
 async function runSettingsAction(
   successTitle: string,
@@ -191,12 +174,12 @@ export function SettingsPage() {
     DEFAULT_SHORTCUT_PREFERENCES,
   );
   const {
-    value: storedSidebarRouteOrder,
-    updateAndWait: updateStoredSidebarRouteOrderAndWait,
-    loaded: sidebarRouteOrderLoaded,
+    value: storedPlayerShortcuts,
+    updateAndWait: updateStoredPlayerShortcutsAndWait,
+    loaded: playerShortcutsLoaded,
   } = useLocalPreference<unknown>(
-    SIDEBAR_ORDER_PREFERENCE_KEY,
-    DEFAULT_SIDEBAR_ROUTE_ORDER,
+    PLAYER_SHORTCUT_PREFERENCE_KEY,
+    DEFAULT_PLAYER_SHORTCUT_PREFERENCES,
   );
   const {
     value: storedSubtitleSize,
@@ -218,16 +201,18 @@ export function SettingsPage() {
     () => normalizeShortcutPreferences(storedShortcuts),
     [storedShortcuts],
   );
-  const sidebarRouteOrder = useMemo(
-    () => normalizeSidebarRouteOrder(storedSidebarRouteOrder),
-    [storedSidebarRouteOrder],
+  const playerShortcutPreferences = useMemo(
+    () => normalizePlayerShortcutPreferences(storedPlayerShortcuts),
+    [storedPlayerShortcuts],
   );
   const subtitleSize = normalizeSubtitleSize(storedSubtitleSize);
   const audioLanguage = normalizeAudioLanguagePreference(storedAudioLanguage);
   const [capturingShortcut, setCapturingShortcut] =
     useState<ShortcutCommandId | null>(null);
+  const [capturingPlayerShortcut, setCapturingPlayerShortcut] =
+    useState<PlayerShortcutCommandId | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
-  const [sidebarOrderFeedback, setSidebarOrderFeedback] = useState<
+  const [playerShortcutFeedback, setPlayerShortcutFeedback] = useState<
     string | null
   >(null);
   const platform = window.animonkey.platform;
@@ -238,7 +223,10 @@ export function SettingsPage() {
   const [accountMode, setAccountMode] = useState<'login' | 'register'>('login');
   const [activeSettingsSection, setActiveSettingsSection] =
     useState<SettingsSectionId>('account');
+  const [activePreferenceTab, setActivePreferenceTab] =
+    useState<PreferenceTabId>('general');
   const settingsTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const preferenceTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   useEffect(() => {
     const openRequestedSection = (event: Event) => {
       if (!(event instanceof CustomEvent)) return;
@@ -425,34 +413,101 @@ export function SettingsPage() {
     );
   };
 
-  const moveSidebarRouteItem = async (
-    group: 'primary' | 'more',
-    routeId: SidebarRouteId,
-    direction: -1 | 1,
+  const capturePlayerShortcut = async (
+    event: KeyboardEvent<HTMLButtonElement>,
+    commandId: PlayerShortcutCommandId,
   ) => {
-    const nextOrder = moveSidebarRoute(
-      sidebarRouteOrder[group],
-      routeId,
-      direction,
-    );
-    if (!nextOrder) return;
+    if (capturingPlayerShortcut !== commandId) return;
+    if (event.key === 'Tab' || event.key === 'Escape') {
+      if (event.key === 'Escape') event.preventDefault();
+      setCapturingPlayerShortcut(null);
+      setPlayerShortcutFeedback('Gravação do atalho cancelada.');
+      return;
+    }
 
-    const directionLabel = direction === -1 ? 'cima' : 'baixo';
+    event.preventDefault();
+    const binding = createPlayerShortcutBinding(event.nativeEvent);
+    if (!binding) {
+      setPlayerShortcutFeedback(
+        'Use uma tecla sem modificadores. Ctrl/⌘, Alt e Shift ficam reservados.',
+      );
+      return;
+    }
+    const collision = findPlayerShortcutCollision(
+      binding,
+      playerShortcutPreferences,
+      commandId,
+    );
+    if (collision) {
+      const conflictingCommand = PLAYER_SHORTCUT_COMMANDS.find(
+        ({ id }) => id === collision,
+      );
+      setPlayerShortcutFeedback(
+        `Essa tecla já está atribuída a ${conflictingCommand?.label ?? 'outra ação'}.`,
+      );
+      return;
+    }
+
+    try {
+      await updateStoredPlayerShortcutsAndWait({
+        ...playerShortcutPreferences,
+        [commandId]: binding,
+      });
+      setCapturingPlayerShortcut(null);
+      setPlayerShortcutFeedback('Atalho do player atualizado.');
+    } catch {
+      setCapturingPlayerShortcut(null);
+      setPlayerShortcutFeedback('Não foi possível salvar o atalho.');
+    }
+  };
+
+  const restorePlayerShortcut = async (commandId: PlayerShortcutCommandId) => {
+    const defaultBinding = DEFAULT_PLAYER_SHORTCUT_PREFERENCES[commandId];
+    const collision = findPlayerShortcutCollision(
+      defaultBinding,
+      playerShortcutPreferences,
+      commandId,
+    );
+    if (collision) {
+      const conflictingCommand = PLAYER_SHORTCUT_COMMANDS.find(
+        ({ id }) => id === collision,
+      );
+      setPlayerShortcutFeedback(
+        `Libere a tecla usada por ${conflictingCommand?.label ?? 'outra ação'} antes de restaurar este padrão.`,
+      );
+      return;
+    }
     const saved = await runSettingsAction(
-      'Navegação reorganizada',
-      `${sidebarRouteLabels[routeId]} foi movido para ${directionLabel}.`,
-      'Não foi possível reorganizar a navegação',
-      'A ordem anterior foi mantida. Tente novamente.',
+      'Atalho padrão restaurado',
+      'A alteração foi salva neste dispositivo.',
+      'Não foi possível restaurar o atalho',
+      'O atalho atual foi mantido. Tente novamente.',
       () =>
-        updateStoredSidebarRouteOrderAndWait({
-          ...sidebarRouteOrder,
-          [group]: nextOrder,
+        updateStoredPlayerShortcutsAndWait({
+          ...playerShortcutPreferences,
+          [commandId]: defaultBinding,
         }),
     );
-    setSidebarOrderFeedback(
-      saved
-        ? `${sidebarRouteLabels[routeId]} movido para ${directionLabel}.`
-        : 'Não foi possível salvar a ordem de navegação.',
+    setPlayerShortcutFeedback(
+      saved ? 'Atalho padrão restaurado.' : 'Não foi possível salvar o atalho.',
+    );
+  };
+
+  const disablePlayerShortcut = async (commandId: PlayerShortcutCommandId) => {
+    const saved = await runSettingsAction(
+      'Atalho desativado',
+      'A alteração foi salva neste dispositivo.',
+      'Não foi possível desativar o atalho',
+      'O atalho atual foi mantido. Tente novamente.',
+      () =>
+        updateStoredPlayerShortcutsAndWait({
+          ...playerShortcutPreferences,
+          [commandId]: null,
+        }),
+    );
+    setCapturingPlayerShortcut(null);
+    setPlayerShortcutFeedback(
+      saved ? 'Atalho desativado.' : 'Não foi possível salvar o atalho.',
     );
   };
 
@@ -476,6 +531,28 @@ export function SettingsPage() {
     event.preventDefault();
     setActiveSettingsSection(settingsSections[nextIndex].id);
     settingsTabRefs.current[nextIndex]?.focus();
+  };
+
+  const handlePreferenceTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % preferenceTabs.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex =
+        (currentIndex - 1 + preferenceTabs.length) % preferenceTabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = preferenceTabs.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    setActivePreferenceTab(preferenceTabs[nextIndex].id);
+    requestAnimationFrame(() => preferenceTabRefs.current[nextIndex]?.focus());
   };
 
   useEffect(() => {
@@ -1628,400 +1705,450 @@ export function SettingsPage() {
           className="min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#49d77a]"
         >
           <header className="mb-6">
-            <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-[#65e48e] uppercase">
-              Aplicativo
-            </p>
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
               Preferências
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-white/45">
-              Personalize as informações exibidas pelo Animonkey.
+              Ajuste informações, reprodução e atalhos do aplicativo.
             </p>
           </header>
 
-          <section className="rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
-            <fieldset>
-              <legend className="text-base font-semibold">
-                Idioma dos títulos
-              </legend>
-              <p className="mt-2 text-sm leading-relaxed text-white/45">
-                Escolha qual título deve aparecer primeiro nos cartões e nas
-                páginas de anime.
-              </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    ['jp', 'Japonês (romaji)', 'Prioriza o título romanizado.'],
-                    ['en', 'Inglês', 'Prioriza o título em inglês.'],
-                  ] as const
-                ).map(([language, label, description]) => (
-                  <label
-                    key={language}
-                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${titleLanguage === language ? 'border-[#49d77a]/35 bg-[#49d77a]/[0.08]' : 'border-white/[0.08] bg-white/[0.015] hover:bg-white/[0.04]'}`}
-                  >
-                    <input
-                      type="radio"
-                      name="title-language"
-                      value={language}
-                      checked={titleLanguage === language}
-                      onChange={() =>
-                        void runSettingsAction(
-                          'Idioma dos títulos atualizado',
-                          language === 'en'
-                            ? 'Os títulos em inglês serão priorizados.'
-                            : 'Os títulos em japonês romanizado serão priorizados.',
-                          'Não foi possível salvar o idioma',
-                          'O idioma anterior foi mantido. Tente novamente.',
-                          () => setTitleLanguage(language),
-                        )
-                      }
-                      className="mt-0.5 size-4 shrink-0 accent-[#49d77a]"
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-white/90">
-                        {label}
+          <div
+            role="tablist"
+            aria-label="Preferências do aplicativo"
+            aria-orientation="horizontal"
+            className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-white/[0.08] bg-white/[0.025] p-1"
+          >
+            {preferenceTabs.map(({ id, label }, index) => {
+              const isActive = activePreferenceTab === id;
+              return (
+                <button
+                  key={id}
+                  ref={(element) => {
+                    preferenceTabRefs.current[index] = element;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`preferences-tab-${id}`}
+                  aria-controls={`preferences-panel-${id}`}
+                  aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => setActivePreferenceTab(id)}
+                  onKeyDown={(event) =>
+                    handlePreferenceTabKeyDown(event, index)
+                  }
+                  className={`min-h-9 shrink-0 rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] sm:px-4 sm:text-sm ${isActive ? 'bg-white/[0.08] text-white' : 'text-white/50 hover:bg-white/[0.04] hover:text-white/85'}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            id="preferences-panel-general"
+            role="tabpanel"
+            aria-labelledby="preferences-tab-general"
+            tabIndex={0}
+            hidden={activePreferenceTab !== 'general'}
+            className="outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#49d77a]"
+          >
+            <section className="rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
+              <fieldset>
+                <legend className="text-base font-semibold">
+                  Idioma dos títulos
+                </legend>
+                <p className="mt-2 text-sm leading-relaxed text-white/45">
+                  Escolha qual título deve aparecer primeiro nos cartões e nas
+                  páginas de anime.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      [
+                        'jp',
+                        'Japonês (romaji)',
+                        'Prioriza o título romanizado.',
+                      ],
+                      ['en', 'Inglês', 'Prioriza o título em inglês.'],
+                    ] as const
+                  ).map(([language, label, description]) => (
+                    <label
+                      key={language}
+                      className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${titleLanguage === language ? 'border-[#49d77a]/35 bg-[#49d77a]/[0.08]' : 'border-white/[0.08] bg-white/[0.015] hover:bg-white/[0.04]'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="title-language"
+                        value={language}
+                        checked={titleLanguage === language}
+                        onChange={() =>
+                          void runSettingsAction(
+                            'Idioma dos títulos atualizado',
+                            language === 'en'
+                              ? 'Os títulos em inglês serão priorizados.'
+                              : 'Os títulos em japonês romanizado serão priorizados.',
+                            'Não foi possível salvar o idioma',
+                            'O idioma anterior foi mantido. Tente novamente.',
+                            () => setTitleLanguage(language),
+                          )
+                        }
+                        className="mt-0.5 size-4 shrink-0 accent-[#49d77a]"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-white/90">
+                          {label}
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-white/45">
+                          {description}
+                        </span>
                       </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-white/45">
-                        {description}
-                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="mt-6 border-t border-white/[0.07] pt-5">
+                <legend className="text-base font-semibold">
+                  Conteúdo adulto
+                </legend>
+                <label className="mt-3 flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={includeAdult}
+                    disabled={!adultPreferenceLoaded}
+                    onChange={(event) => {
+                      const enabled = event.currentTarget.checked;
+                      void runSettingsAction(
+                        'Filtro de conteúdo adulto atualizado',
+                        enabled
+                          ? 'A descoberta poderá exibir conteúdo adulto.'
+                          : 'A descoberta continuará filtrando conteúdo adulto.',
+                        'Não foi possível salvar a preferência',
+                        'A configuração anterior foi mantida. Tente novamente.',
+                        () => setIncludeAdultAndWait(enabled),
+                      );
+                    }}
+                    className="mt-0.5 size-4 shrink-0 accent-[#49d77a]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white/90">
+                      Incluir conteúdo adulto na descoberta
                     </span>
-                  </label>
+                    <span className="mt-1 block text-xs leading-relaxed text-white/45">
+                      Desativado por padrão. Quando ativado, títulos marcados
+                      como adultos podem aparecer na busca, nos catálogos, na
+                      agenda e nas recomendações. O filtro da busca pode
+                      substituir esta preferência para uma pesquisa específica.
+                    </span>
+                  </span>
+                </label>
+              </fieldset>
+            </section>
+          </div>
+          <section
+            id="preferences-panel-playback"
+            role="tabpanel"
+            aria-labelledby="preferences-tab-playback"
+            tabIndex={0}
+            hidden={activePreferenceTab !== 'playback'}
+            className="min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#49d77a]"
+          >
+            <header className="mb-6">
+              <h2 className="text-lg font-semibold">Áudio e legendas</h2>
+              <p className="mt-2 text-sm leading-relaxed text-white/45">
+                Escolha o idioma de áudio e o tamanho das legendas do player. As
+                preferências são salvas neste dispositivo.
+              </p>
+            </header>
+
+            <section className="rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
+              <label
+                htmlFor="settings-audio-language"
+                className="block text-sm font-semibold text-white/90"
+              >
+                Idioma preferido do áudio
+              </label>
+              <p
+                id="settings-audio-language-description"
+                className="mt-1 max-w-xl text-xs leading-relaxed text-white/45"
+              >
+                O player seleciona uma faixa correspondente quando o provedor
+                disponibiliza esse idioma. A preferência é salva neste
+                dispositivo.
+              </p>
+              <select
+                id="settings-audio-language"
+                aria-describedby="settings-audio-language-description"
+                value={audioLanguage}
+                disabled={!audioLanguagePreferenceLoaded}
+                onChange={(event) => {
+                  const nextLanguage = event.currentTarget.value;
+                  if (isAudioLanguagePreference(nextLanguage)) {
+                    void runSettingsAction(
+                      'Preferência de áudio atualizada',
+                      'A preferência foi salva neste dispositivo.',
+                      'Não foi possível salvar o idioma do áudio',
+                      'A preferência anterior foi mantida. Tente novamente.',
+                      () => updateStoredAudioLanguageAndWait(nextLanguage),
+                    );
+                  }
+                }}
+                className="mt-4 min-h-11 w-full max-w-xs rounded-lg border border-white/10 bg-[#111113] px-3 text-sm text-white outline-none transition-colors focus-visible:border-[#49d77a] focus-visible:ring-2 focus-visible:ring-[#49d77a]/35 disabled:cursor-wait disabled:opacity-60"
+              >
+                {AUDIO_LANGUAGE_VALUES.map((language) => (
+                  <option key={language} value={language}>
+                    {language === 'auto'
+                      ? 'Automático (provedor)'
+                      : language === 'ja'
+                        ? 'Japonês'
+                        : language === 'en'
+                          ? 'Inglês'
+                          : 'Português (Brasil)'}
+                  </option>
+                ))}
+              </select>
+            </section>
+
+            <section className="mt-4 rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
+              <label
+                htmlFor="settings-subtitle-size"
+                className="block text-sm font-semibold text-white/90"
+              >
+                Tamanho do texto
+              </label>
+              <p
+                id="settings-subtitle-size-description"
+                className="mt-1 max-w-xl text-xs leading-relaxed text-white/45"
+              >
+                A alteração vale para as legendas exibidas pelo player.
+              </p>
+              <select
+                id="settings-subtitle-size"
+                aria-describedby="settings-subtitle-size-description"
+                value={subtitleSize}
+                disabled={!subtitlePreferenceLoaded}
+                onChange={(event) => {
+                  const nextSize = event.currentTarget.value;
+                  if (isSubtitleSize(nextSize)) {
+                    void runSettingsAction(
+                      'Tamanho das legendas atualizado',
+                      'A preferência foi salva neste dispositivo.',
+                      'Não foi possível salvar o tamanho das legendas',
+                      'O tamanho anterior foi mantido. Tente novamente.',
+                      () => updateStoredSubtitleSizeAndWait(nextSize),
+                    );
+                  }
+                }}
+                className="mt-4 min-h-11 w-full max-w-xs rounded-lg border border-white/10 bg-[#111113] px-3 text-sm text-white outline-none transition-colors focus-visible:border-[#49d77a] focus-visible:ring-2 focus-visible:ring-[#49d77a]/35 disabled:cursor-wait disabled:opacity-60"
+              >
+                <option value="small">Pequeno</option>
+                <option value="medium">Médio</option>
+                <option value="large">Grande</option>
+                <option value="xlarge">Extra grande</option>
+              </select>
+            </section>
+          </section>
+
+          <section
+            id="preferences-panel-shortcuts"
+            role="tabpanel"
+            aria-labelledby="preferences-tab-shortcuts"
+            tabIndex={0}
+            hidden={activePreferenceTab !== 'shortcuts'}
+            className="min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#49d77a]"
+          >
+            <header className="mb-6">
+              <h2 className="text-lg font-semibold">Atalhos do aplicativo</h2>
+              <p className="mt-2 text-sm leading-relaxed text-white/45">
+                Personalize os comandos do aplicativo. As alterações ficam neste
+                dispositivo e acompanham o backup local.
+              </p>
+            </header>
+
+            <section className="rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
+              <div className="space-y-3">
+                {SHORTCUT_COMMANDS.map(({ id, label, description }) => (
+                  <div
+                    key={id}
+                    className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-black/[0.12] p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-semibold text-white/90">
+                        {label}
+                      </h2>
+                      <p className="mt-1 text-xs leading-relaxed text-white/45">
+                        {description}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={!shortcutsLoaded}
+                        aria-label={
+                          capturingShortcut === id
+                            ? `Pressione as teclas do atalho para ${label}`
+                            : `Alterar atalho para ${label}`
+                        }
+                        aria-pressed={capturingShortcut === id}
+                        onClick={() => {
+                          if (capturingShortcut === id) {
+                            setCapturingShortcut(null);
+                            setShortcutFeedback(
+                              'Gravação do atalho cancelada.',
+                            );
+                            return;
+                          }
+                          setCapturingShortcut(id);
+                          setShortcutFeedback(
+                            'Pressione Ctrl/⌘ e uma tecla. Esc cancela a gravação.',
+                          );
+                        }}
+                        onKeyDown={(event) => captureShortcut(event, id)}
+                        onBlur={() => {
+                          if (capturingShortcut === id)
+                            setCapturingShortcut(null);
+                        }}
+                        className="min-h-10 min-w-32 rounded-md border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-semibold text-white/85 transition hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                      >
+                        {capturingShortcut === id
+                          ? 'Pressione as teclas…'
+                          : formatShortcutBinding(
+                              shortcutPreferences[id],
+                              platform,
+                            )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!shortcutsLoaded}
+                        aria-label={`Restaurar atalho padrão para ${label}`}
+                        onClick={() => restoreShortcut(id)}
+                        className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                      >
+                        Padrão
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!shortcutsLoaded}
+                        aria-label={`Desativar atalho para ${label}`}
+                        onClick={() => disableShortcut(id)}
+                        className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                      >
+                        Desativar
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
-            </fieldset>
-            <fieldset className="mt-6 border-t border-white/[0.07] pt-5">
-              <legend className="text-base font-semibold">
-                Conteúdo adulto
-              </legend>
-              <label className="mt-3 flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={includeAdult}
-                  disabled={!adultPreferenceLoaded}
-                  onChange={(event) => {
-                    const enabled = event.currentTarget.checked;
-                    void runSettingsAction(
-                      'Filtro de conteúdo adulto atualizado',
-                      enabled
-                        ? 'A descoberta poderá exibir conteúdo adulto.'
-                        : 'A descoberta continuará filtrando conteúdo adulto.',
-                      'Não foi possível salvar a preferência',
-                      'A configuração anterior foi mantida. Tente novamente.',
-                      () => setIncludeAdultAndWait(enabled),
-                    );
-                  }}
-                  className="mt-0.5 size-4 shrink-0 accent-[#49d77a]"
-                />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-white/90">
-                    Incluir conteúdo adulto na descoberta
-                  </span>
-                  <span className="mt-1 block text-xs leading-relaxed text-white/45">
-                    Desativado por padrão. Quando ativado, títulos marcados como
-                    adultos podem aparecer na busca, nos catálogos, na agenda e
-                    nas recomendações. O filtro da busca pode substituir esta
-                    preferência para uma pesquisa específica.
-                  </span>
-                </span>
-              </label>
-            </fieldset>
-          </section>
-        </section>
+              <p
+                className="mt-4 min-h-5 text-xs leading-relaxed text-white/45"
+                role="status"
+                aria-live="polite"
+              >
+                {shortcutFeedback ??
+                  (platform === 'darwin'
+                    ? 'Use ⌘ com outra tecla. Atalhos de edição e do sistema são reservados.'
+                    : 'Use Ctrl com outra tecla. Atalhos de edição e do sistema são reservados.')}
+              </p>
+            </section>
 
-        <section
-          id="settings-panel-shortcuts"
-          role="tabpanel"
-          aria-labelledby="settings-tab-shortcuts"
-          tabIndex={0}
-          hidden={activeSettingsSection !== 'shortcuts'}
-          className="min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#49d77a]"
-        >
-          <header className="mb-6">
-            <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-[#65e48e] uppercase">
-              Aplicativo
-            </p>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              Atalhos
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-white/45">
-              Personalize os comandos do aplicativo. As alterações ficam neste
-              dispositivo e acompanham o backup local.
-            </p>
-          </header>
-
-          <section className="rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
-            <div className="space-y-3">
-              {SHORTCUT_COMMANDS.map(({ id, label, description }) => (
-                <div
-                  key={id}
-                  className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-black/[0.12] p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-semibold text-white/90">
-                      {label}
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-white/45">
-                      {description}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={!shortcutsLoaded}
-                      aria-label={
-                        capturingShortcut === id
-                          ? `Pressione as teclas do atalho para ${label}`
-                          : `Alterar atalho para ${label}`
-                      }
-                      aria-pressed={capturingShortcut === id}
-                      onClick={() => {
-                        if (capturingShortcut === id) {
-                          setCapturingShortcut(null);
-                          setShortcutFeedback('Gravação do atalho cancelada.');
-                          return;
+            <section className="mt-5 rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
+              <header className="mb-4">
+                <h2 className="text-lg font-semibold text-white/90">
+                  Atalhos do player
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-white/45">
+                  Configure teclas para avançar, voltar e ajustar o volume. Elas
+                  funcionam com o player aberto e não interceptam campos de
+                  texto.
+                </p>
+              </header>
+              <div className="space-y-3">
+                {PLAYER_SHORTCUT_COMMANDS.map(({ id, label, description }) => (
+                  <div
+                    key={id}
+                    className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-black/[0.12] p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold text-white/90">
+                        {label}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-white/45">
+                        {description}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={!playerShortcutsLoaded}
+                        aria-label={
+                          capturingPlayerShortcut === id
+                            ? `Pressione uma tecla para ${label}`
+                            : `Alterar atalho do player para ${label}`
                         }
-                        setCapturingShortcut(id);
-                        setShortcutFeedback(
-                          'Pressione Ctrl/⌘ e uma tecla. Esc cancela a gravação.',
-                        );
-                      }}
-                      onKeyDown={(event) => captureShortcut(event, id)}
-                      onBlur={() => {
-                        if (capturingShortcut === id)
-                          setCapturingShortcut(null);
-                      }}
-                      className="min-h-10 min-w-32 rounded-md border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-semibold text-white/85 transition hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
-                    >
-                      {capturingShortcut === id
-                        ? 'Pressione as teclas…'
-                        : formatShortcutBinding(
-                            shortcutPreferences[id],
-                            platform,
-                          )}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!shortcutsLoaded}
-                      aria-label={`Restaurar atalho padrão para ${label}`}
-                      onClick={() => restoreShortcut(id)}
-                      className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
-                    >
-                      Padrão
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!shortcutsLoaded}
-                      aria-label={`Desativar atalho para ${label}`}
-                      onClick={() => disableShortcut(id)}
-                      className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
-                    >
-                      Desativar
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p
-              className="mt-4 min-h-5 text-xs leading-relaxed text-white/45"
-              role="status"
-              aria-live="polite"
-            >
-              {shortcutFeedback ??
-                (platform === 'darwin'
-                  ? 'Use ⌘ com outra tecla. Atalhos de edição e do sistema são reservados.'
-                  : 'Use Ctrl com outra tecla. Atalhos de edição e do sistema são reservados.')}
-            </p>
-          </section>
-        </section>
-
-        <section
-          id="settings-panel-navigation"
-          role="tabpanel"
-          aria-labelledby="settings-tab-navigation"
-          tabIndex={0}
-          hidden={activeSettingsSection !== 'navigation'}
-          className="min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#49d77a]"
-        >
-          <header className="mb-6">
-            <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-[#65e48e] uppercase">
-              Aplicativo
-            </p>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              Navegação
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-white/45">
-              Início e Explorar permanecem fixos. Reordene os destinos dentro
-              das seções da barra lateral; a preferência fica neste dispositivo
-              e acompanha o backup local.
-            </p>
-          </header>
-
-          <section className="space-y-5 rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
-            {sidebarOrderSections.map(({ id, title }) => (
-              <fieldset key={id}>
-                <legend className="mb-3 text-base font-semibold">
-                  {title}
-                </legend>
-                <ol className="space-y-2">
-                  {sidebarRouteOrder[id].map((routeId, index, items) => (
-                    <li
-                      key={routeId}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-black/[0.12] p-3"
-                    >
-                      <span className="min-w-0 text-sm font-medium text-white/85">
-                        {sidebarRouteLabels[routeId]}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={!sidebarRouteOrderLoaded || index === 0}
-                          aria-label={`Mover ${sidebarRouteLabels[routeId]} para cima`}
-                          onClick={() => moveSidebarRouteItem(id, routeId, -1)}
-                          className="grid size-9 place-items-center rounded-md border border-white/[0.08] text-white/55 transition hover:bg-white/[0.05] hover:text-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-default disabled:opacity-30"
-                        >
-                          <ArrowUp size={16} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={
-                            !sidebarRouteOrderLoaded ||
-                            index === items.length - 1
+                        aria-pressed={capturingPlayerShortcut === id}
+                        onClick={() => {
+                          if (capturingPlayerShortcut === id) {
+                            setCapturingPlayerShortcut(null);
+                            setPlayerShortcutFeedback(
+                              'Gravação do atalho cancelada.',
+                            );
+                            return;
                           }
-                          aria-label={`Mover ${sidebarRouteLabels[routeId]} para baixo`}
-                          onClick={() => moveSidebarRouteItem(id, routeId, 1)}
-                          className="grid size-9 place-items-center rounded-md border border-white/[0.08] text-white/55 transition hover:bg-white/[0.05] hover:text-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-default disabled:opacity-30"
-                        >
-                          <ArrowDown size={16} aria-hidden="true" />
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </fieldset>
-            ))}
-            <p
-              className="min-h-5 text-xs leading-relaxed text-white/45"
-              role="status"
-              aria-live="polite"
-            >
-              {sidebarOrderFeedback ??
-                'Use os botões para mover cada destino dentro da sua seção.'}
-            </p>
+                          setCapturingPlayerShortcut(id);
+                          setPlayerShortcutFeedback(
+                            'Pressione uma tecla sem modificadores. Esc cancela a gravação.',
+                          );
+                        }}
+                        onKeyDown={(event) => capturePlayerShortcut(event, id)}
+                        onBlur={() => {
+                          if (capturingPlayerShortcut === id)
+                            setCapturingPlayerShortcut(null);
+                        }}
+                        className="min-h-10 min-w-32 rounded-md border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-semibold text-white/85 transition hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                      >
+                        {capturingPlayerShortcut === id
+                          ? 'Pressione uma tecla…'
+                          : formatPlayerShortcutBinding(
+                              playerShortcutPreferences[id],
+                            )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!playerShortcutsLoaded}
+                        aria-label={`Restaurar atalho padrão do player para ${label}`}
+                        onClick={() => restorePlayerShortcut(id)}
+                        className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                      >
+                        Padrão
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!playerShortcutsLoaded}
+                        aria-label={`Desativar atalho do player para ${label}`}
+                        onClick={() => disablePlayerShortcut(id)}
+                        className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                      >
+                        Desativar
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p
+                className="mt-4 min-h-5 text-xs leading-relaxed text-white/45"
+                role="status"
+                aria-live="polite"
+              >
+                {playerShortcutFeedback ??
+                  'Use uma tecla sem modificadores. O player ignora atalhos quando um campo de texto está em foco.'}
+              </p>
+            </section>
           </section>
         </section>
 
         <SettingsDebugPanel
           isActive={activeSettingsSection === 'diagnostics'}
         />
-
-        <section
-          id="settings-panel-captions"
-          role="tabpanel"
-          aria-labelledby="settings-tab-captions"
-          tabIndex={0}
-          hidden={activeSettingsSection !== 'captions'}
-          className="min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#49d77a]"
-        >
-          <header className="mb-6">
-            <p className="mb-2 text-[11px] font-bold tracking-[0.18em] text-[#65e48e] uppercase">
-              Reprodução
-            </p>
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              Áudio e legendas
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-white/45">
-              Escolha o tamanho do texto das legendas do player. A preferência é
-              salva neste dispositivo.
-            </p>
-          </header>
-
-          <section className="rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
-            <label
-              htmlFor="settings-audio-language"
-              className="block text-sm font-semibold text-white/90"
-            >
-              Idioma preferido do áudio
-            </label>
-            <p
-              id="settings-audio-language-description"
-              className="mt-1 max-w-xl text-xs leading-relaxed text-white/45"
-            >
-              O player seleciona uma faixa correspondente quando o provedor
-              disponibiliza esse idioma. A preferência é salva neste
-              dispositivo.
-            </p>
-            <select
-              id="settings-audio-language"
-              aria-describedby="settings-audio-language-description"
-              value={audioLanguage}
-              disabled={!audioLanguagePreferenceLoaded}
-              onChange={(event) => {
-                const nextLanguage = event.currentTarget.value;
-                if (isAudioLanguagePreference(nextLanguage)) {
-                  void runSettingsAction(
-                    'Preferência de áudio atualizada',
-                    'A preferência foi salva neste dispositivo.',
-                    'Não foi possível salvar o idioma do áudio',
-                    'A preferência anterior foi mantida. Tente novamente.',
-                    () => updateStoredAudioLanguageAndWait(nextLanguage),
-                  );
-                }
-              }}
-              className="mt-4 min-h-11 w-full max-w-xs rounded-lg border border-white/10 bg-[#111113] px-3 text-sm text-white outline-none transition-colors focus-visible:border-[#49d77a] focus-visible:ring-2 focus-visible:ring-[#49d77a]/35 disabled:cursor-wait disabled:opacity-60"
-            >
-              {AUDIO_LANGUAGE_VALUES.map((language) => (
-                <option key={language} value={language}>
-                  {language === 'auto'
-                    ? 'Automático (provedor)'
-                    : language === 'ja'
-                      ? 'Japonês'
-                      : language === 'en'
-                        ? 'Inglês'
-                        : 'Português (Brasil)'}
-                </option>
-              ))}
-            </select>
-          </section>
-
-          <section className="mt-4 rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
-            <label
-              htmlFor="settings-subtitle-size"
-              className="block text-sm font-semibold text-white/90"
-            >
-              Tamanho do texto
-            </label>
-            <p
-              id="settings-subtitle-size-description"
-              className="mt-1 max-w-xl text-xs leading-relaxed text-white/45"
-            >
-              A alteração vale para as legendas exibidas pelo player.
-            </p>
-            <select
-              id="settings-subtitle-size"
-              aria-describedby="settings-subtitle-size-description"
-              value={subtitleSize}
-              disabled={!subtitlePreferenceLoaded}
-              onChange={(event) => {
-                const nextSize = event.currentTarget.value;
-                if (isSubtitleSize(nextSize)) {
-                  void runSettingsAction(
-                    'Tamanho das legendas atualizado',
-                    'A preferência foi salva neste dispositivo.',
-                    'Não foi possível salvar o tamanho das legendas',
-                    'O tamanho anterior foi mantido. Tente novamente.',
-                    () => updateStoredSubtitleSizeAndWait(nextSize),
-                  );
-                }
-              }}
-              className="mt-4 min-h-11 w-full max-w-xs rounded-lg border border-white/10 bg-[#111113] px-3 text-sm text-white outline-none transition-colors focus-visible:border-[#49d77a] focus-visible:ring-2 focus-visible:ring-[#49d77a]/35 disabled:cursor-wait disabled:opacity-60"
-            >
-              <option value="small">Pequeno</option>
-              <option value="medium">Médio</option>
-              <option value="large">Grande</option>
-              <option value="xlarge">Extra grande</option>
-            </select>
-          </section>
-        </section>
 
         <section
           id="settings-panel-backup"

@@ -35,6 +35,8 @@ export interface EpisodeSubtitle {
   kind: 'captions' | 'thumbnails';
   url: string;
   lang?: string;
+  label?: string;
+  default?: boolean;
   format?: 'ass' | 'ssa';
 }
 

@@ -11,8 +11,11 @@ connected Supabase plugin, checks for existing issues in
 `DaniHRE/animonkey-electron`, and prepares privacy-safe drafts. It starts with
 the 50 newest submissions; ask it to continue with older records if needed.
 
-Codex shows the final title and full issue body for review. It creates an issue
-only after you explicitly approve that draft. This path needs connected
+Codex shows a collection report and each final title and full issue body for
+review. It creates an issue only after you explicitly approve the exact draft.
+When a source image is available, Codex previews the exact image and asks you to
+approve sharing it with that exact issue; feedback intake consent alone does
+not authorize publishing an image to GitHub. This path needs connected
 Supabase and GitHub plugins; it does not dispatch the GitHub Actions workflow.
 It does not write processing status or issue URLs to Supabase, so the feedback
 UUID marker in the issue body is used for duplicate checks. Issue type and area
@@ -20,13 +23,20 @@ are included in the body, and the corresponding feedback type and product-area
 labels are applied using the mapping below. Each issue also receives the
 `Automated` label and identifies the feedback automation in its context.
 
-Feedback may include one private JPEG, PNG, or WebP image up to 512 KiB. Review
-the image separately before sharing it with repository collaborators, and
-remove identifying or sensitive details. Do not copy image contents into an
-issue unless the owner explicitly approves sharing that image.
+Feedback may include one private JPEG, PNG, or WebP image up to 2 MiB. Codex
+must inspect it before asking whether it may be shared with repository
+collaborators. If it contains identifying or sensitive details, Codex prepares
+a separate sanitized attachment copy and previews that exact copy for approval;
+the original remains untouched. The GitHub issue-creation API and the Actions workflow accept
+text only. For an approved image, Codex uses the authenticated GitHub issue
+composer to attach the reviewed file and create the issue. If that capability
+is unavailable, Codex asks whether to create the issue without the image; it
+never silently omits an approved screenshot.
 
 If you want Codex to prepare text for you to publish, tell it to draft only.
-Codex will not create the issue. You can then use the manual workflow below.
+Codex will not create the issue or upload the image. You can then use the
+manual workflow below for a text-only issue, or attach the reviewed image
+yourself in the GitHub issue composer.
 
 ## Manual GitHub Actions workflow
 
@@ -37,7 +47,8 @@ Codex will not create the issue. You can then use the manual workflow below.
 4. Enter the submission UUID and the reviewed issue text. Confirm the content
    is appropriate for people who can access the repository, then run it.
 
-The workflow verifies that the UUID belongs to an existing feedback record. It
+This workflow is text-only and cannot attach feedback screenshots. The workflow
+verifies that the UUID belongs to an existing feedback record. It
 reads only the type, functional area, and submission date; it does not copy the
 original title, description, or account ID into the issue. It creates feedback
 type, product-area, and automation labels and adds a record reference to prevent

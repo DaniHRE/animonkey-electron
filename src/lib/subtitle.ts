@@ -47,12 +47,40 @@ export function getSubtitleFormat(url: string): 'ass' | 'ssa' | null {
 export function filterSubtitles(
   subtitles: EpisodeSubtitle[],
 ): EpisodeSubtitle[] {
-  const seen = new Set<SupportedSubtitleLanguage>();
-  return subtitles.filter((subtitle) => {
-    if (subtitle.kind !== 'captions' || !subtitle.lang) return false;
+  const seenUrls = new Set<string>();
+  const available: EpisodeSubtitle[] = [];
+  for (const subtitle of subtitles) {
+    if (
+      subtitle.kind !== 'captions' ||
+      !subtitle.lang ||
+      seenUrls.has(subtitle.url)
+    )
+      continue;
     const language = normalizeSubtitleLanguage(subtitle.lang);
-    if (!language || seen.has(language)) return false;
-    seen.add(language);
-    return true;
-  });
+    if (!language) continue;
+    seenUrls.add(subtitle.url);
+    available.push(subtitle);
+  }
+  return available;
+}
+
+export function getPreferredSubtitle(
+  subtitles: EpisodeSubtitle[],
+  preferredLanguage: SupportedSubtitleLanguage = 'pt-BR',
+): EpisodeSubtitle | undefined {
+  const languageTracks = subtitles.filter(
+    (subtitle) =>
+      subtitle.kind === 'captions' &&
+      normalizeSubtitleLanguage(subtitle.lang ?? '') === preferredLanguage,
+  );
+  const fullTracks = languageTracks.filter(
+    (subtitle) => !/\bforced\b|\bsd[h]?\b/i.test(subtitle.label ?? ''),
+  );
+
+  return (
+    fullTracks.find((subtitle) => subtitle.default) ??
+    fullTracks[0] ??
+    languageTracks.find((subtitle) => subtitle.default) ??
+    languageTracks[0]
+  );
 }
