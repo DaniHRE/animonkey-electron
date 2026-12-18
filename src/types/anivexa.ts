@@ -5,7 +5,6 @@ export const ANIVEXA_PROVIDER_IDS = [
   'animegg',
   'animenosub',
   'anizone',
-  'aniwaves',
   'pahenime',
   'kaa',
   'animedunya',
@@ -21,6 +20,7 @@ const LEGACY_ANIVEXA_PROVIDER_IDS = [
   'anibd',
   'senshi',
   'mkissa',
+  'aniwaves',
 ] as const;
 
 export type AnivexaProviderId =
