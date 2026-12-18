@@ -151,7 +151,7 @@ export function FeedbackSettingsSection({
       setAttachmentPreview(null);
       setAttachment(null);
       if (attachmentInputRef.current) attachmentInputRef.current.value = '';
-      setError('A imagem deve ter até 512 KiB.');
+      setError('A imagem deve ter até 2 MiB.');
       return;
     }
     if (attachmentPreviewRef.current) {
@@ -394,7 +394,7 @@ export function FeedbackSettingsSection({
                   className="block w-full text-sm font-normal text-white/65 file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:text-sm file:font-semibold file:text-white hover:file:bg-white/15"
                 />
                 <p className="text-xs font-normal leading-relaxed text-white/45">
-                  JPEG, PNG ou WebP, até 512 KiB. A imagem será guardada com o
+                  JPEG, PNG ou WebP, até 2 MiB. A imagem será guardada com o
                   feedback e apagada junto com ele após 180 dias.
                 </p>
                 {attachment && attachmentPreview && (

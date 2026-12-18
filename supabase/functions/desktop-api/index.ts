@@ -5,6 +5,9 @@ const ACCESS_TTL_MS = 10 * 60 * 1000;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_FEEDBACK_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_FEEDBACK_IMAGE_BASE64_CHARS =
+  4 * Math.ceil(MAX_FEEDBACK_IMAGE_BYTES / 3);
 const encoder = new TextEncoder();
 const PROVIDER_FAILURE_IDS = new Set([
   'reanime',
@@ -1265,14 +1268,14 @@ async function feedbackSubmit(
   } else {
     const image = asObject(attachment);
     const contentType = stringField(image.contentType, 32);
-    const base64 = stringField(image.base64, 699052);
+    const base64 = stringField(image.base64, MAX_FEEDBACK_IMAGE_BASE64_CHARS);
     const sizeBytes = image.sizeBytes;
     if (
       !['image/jpeg', 'image/png', 'image/webp'].includes(contentType) ||
       typeof sizeBytes !== 'number' ||
       !Number.isSafeInteger(sizeBytes) ||
       sizeBytes < 1 ||
-      sizeBytes > 512 * 1024 ||
+      sizeBytes > MAX_FEEDBACK_IMAGE_BYTES ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)
     ) {
       throw new ApiError(400, 'invalid_feedback_attachment');

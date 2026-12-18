@@ -1,4 +1,4 @@
-export const MAX_FEEDBACK_IMAGE_BYTES = 512 * 1024;
+export const MAX_FEEDBACK_IMAGE_BYTES = 2 * 1024 * 1024;
 export const FEEDBACK_IMAGE_TYPES = [
   'image/jpeg',
   'image/png',
@@ -47,7 +47,7 @@ export async function encodeFeedbackImage(
     throw new Error('Anexe uma imagem JPEG, PNG ou WebP.');
   }
   if (file.size < 1 || file.size > MAX_FEEDBACK_IMAGE_BYTES) {
-    throw new Error('A imagem deve ter até 512 KiB.');
+    throw new Error('A imagem deve ter até 2 MiB.');
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = '';
