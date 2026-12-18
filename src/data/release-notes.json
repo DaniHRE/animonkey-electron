@@ -1,4 +1,45 @@
 {
+  "1.4.2": {
+    "eyebrow": "ATUALIZAÇÃO 1.4.2",
+    "title": "Feedbacks com mais espaço e contas mais claras.",
+    "summary": "Usuários comuns podem enviar até cinco feedbacks em 24 horas, anexar imagens maiores e identificar contas administrativas pelo perfil.",
+    "highlights": [
+      {
+        "icon": "discover",
+        "title": "Cinco feedbacks por dia",
+        "description": "Usuários comuns podem enviar até cinco feedbacks em qualquer período de 24 horas."
+      },
+      {
+        "icon": "library",
+        "title": "Imagens de até 2 MiB",
+        "description": "Anexe imagens JPEG, PNG ou WebP maiores para explicar melhor uma sugestão ou problema."
+      },
+      {
+        "icon": "sync",
+        "title": "Indicador de administrador",
+        "description": "Contas administrativas mostram um pequeno escudo ao lado do avatar e podem enviar feedbacks sem o limite comum."
+      }
+    ],
+    "githubRelease": {
+      "summary": "Animonkey 1.4.2 increases the ordinary feedback quota to five submissions per rolling 24 hours, raises image attachments to 2 MiB, and adds a server-backed admin indicator.",
+      "sections": [
+        {
+          "title": "Feedback submissions",
+          "details": [
+            "Ordinary accounts can submit up to five feedback items in a rolling 24-hour period. Server-designated administrators are exempt from this feedback quota.",
+            "Attach an optional JPEG, PNG, or WebP image up to 2 MiB. Existing consent, privacy, and 180-day retention rules continue to apply."
+          ]
+        },
+        {
+          "title": "Account roles",
+          "details": [
+            "Show a small shield badge on administrator avatars and identify the role in the profile menu.",
+            "Resolve the role from the authenticated server session and the private account-role table. The badge is informational; privileged actions continue to require server-side authorization."
+          ]
+        }
+      ]
+    }
+  },
   "1.4.1": {
     "eyebrow": "ATUALIZAÇÃO 1.4.1",
     "title": "Feedbacks acompanhados. Reprodução mais pessoal.",
