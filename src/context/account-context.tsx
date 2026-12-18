@@ -75,12 +75,23 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const activateSession = useCallback(
-    async (nextSession: AccountSession) => {
+    async (nextSession: AccountSession, importGuestHistory = false) => {
       await waitForSync();
       setActiveLocalDataScope(nextSession.user.id);
       sessionRef.current = nextSession;
       setSession(nextSession);
       window.dispatchEvent(new Event('animonkey:account-sync-applied'));
+      if (importGuestHistory) {
+        try {
+          await mergeGuestLibraryIntoActiveScope();
+        } catch {
+          setSyncState('offline');
+          setSyncError(
+            'Não foi possível migrar o histórico local. Seus dados locais foram preservados; tente importar novamente nas configurações.',
+          );
+          return;
+        }
+      }
       await syncNow();
     },
     [syncNow, waitForSync],
@@ -184,7 +195,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     async (input: AccountRegistration) => {
       await waitForSync();
       const nextSession = await window.animonkey.account.register(input);
-      await activateSession(nextSession);
+      await activateSession(nextSession, true);
     },
     [activateSession, waitForSync],
   );

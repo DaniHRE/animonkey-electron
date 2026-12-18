@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  LogOut,
+  MessageSquareText,
   Compass,
   Flame,
   History,
@@ -56,6 +58,7 @@ import {
   SIDEBAR_ORDER_PREFERENCE_KEY,
 } from '@/lib/sidebar-route-order';
 import { animeQueries } from '@/services/anime-queries';
+import { notifyActionFeedback } from '@/lib/action-feedback';
 import './app-shell.css';
 
 const pinnedNavItems = [
@@ -244,6 +247,7 @@ export function AppShell() {
   const [activeSearchPreviewIndex, setActiveSearchPreviewIndex] = useState(-1);
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [moreExpanded, setMoreExpanded] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const { enabled: showContinueWatching } =
     useContinueWatchingVisibilityPreference();
   useAiringNotificationMonitor();
@@ -341,6 +345,8 @@ export function AppShell() {
       };
   const shellRef = useRef<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const profileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const showSidebarRef = useRef<HTMLButtonElement | null>(null);
   const previousSidebarVisibility = useRef(sidebarVisible);
   const pathname = useRouterState({
@@ -353,10 +359,90 @@ export function AppShell() {
   const router = useRouter();
   const navigate = useNavigate();
   const platform = window.animonkey.platform;
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !profileMenuRef.current?.contains(event.target)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setProfileMenuOpen(false);
+      profileMenuTriggerRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [profileMenuOpen]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    profileMenuRef.current
+      ?.querySelector<HTMLElement>('[role="menuitem"]')
+      ?.focus();
+  }, [profileMenuOpen]);
+
+  const handleProfileMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const items =
+      profileMenuRef.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitem"]',
+      );
+    if (!items?.length) return;
+    const focusedIndex = [...items].indexOf(
+      document.activeElement as HTMLElement,
+    );
+    const nextIndex =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? items.length - 1
+          : event.key === 'ArrowDown'
+            ? (focusedIndex + 1 + items.length) % items.length
+            : (focusedIndex - 1 + items.length) % items.length;
+    items[nextIndex]?.focus();
+  };
+
+  const openSettingsSection = (section: 'account' | 'feedback') => {
+    setProfileMenuOpen(false);
+    void navigate({ to: '/settings' }).then(() => {
+      window.dispatchEvent(
+        new CustomEvent('animonkey:settings-section-requested', {
+          detail: section,
+        }),
+      );
+    });
+  };
+
+  const handleProfileLogout = async () => {
+    setProfileMenuOpen(false);
+    try {
+      await logout();
+    } catch (error) {
+      notifyActionFeedback({
+        tone: 'error',
+        title: 'Não foi possível sair da conta',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Tente novamente em instantes.',
+      });
+    }
+  };
   const { canGoBack, canGoForward } = useInAppHistory(router);
   const canNavigateBack = canGoBack || pathname !== '/';
   const backLabel = canGoBack ? 'Voltar' : 'Ir para o início';
-  const { session } = useAccount();
+  const { session, logout } = useAccount();
   const { includeAdult } = useAdultContentPreference();
   const { titleLanguage } = useTitleLanguage();
   const searchPreviewQuery = useQuery({
@@ -911,18 +997,92 @@ export function AppShell() {
             <ScreenshotSearchPanel />
             <AppNotificationCenter />
             <AppUpdateCenter />
-            <Link
-              to="/settings"
-              className="app-header__account"
-              aria-label={`Abrir perfil e configurações${session?.user.name ? ` de ${session.user.name}` : ''}`}
-              title="Perfil e configurações"
-            >
-              <ProfileAvatar
-                image={session?.user.image ?? null}
-                name={session?.user.name ?? null}
-                className="app-header__account-avatar"
-              />
-            </Link>
+            <div className="app-header__profile-menu" ref={profileMenuRef}>
+              <button
+                ref={profileMenuTriggerRef}
+                type="button"
+                className="app-header__account"
+                aria-label={`Abrir menu do perfil${session?.user.name ? ` de ${session.user.name}` : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-controls="app-profile-menu"
+                onClick={() => setProfileMenuOpen((isOpen) => !isOpen)}
+                title="Menu do perfil"
+              >
+                <ProfileAvatar
+                  image={session?.user.image ?? null}
+                  name={session?.user.name ?? null}
+                  className="app-header__account-avatar"
+                />
+                <span className="app-header__account-name">
+                  {session?.user.name ?? 'Perfil'}
+                </span>
+                <ChevronDown
+                  size={15}
+                  aria-hidden="true"
+                  className={`app-header__account-chevron${profileMenuOpen ? ' is-open' : ''}`}
+                />
+              </button>
+              {profileMenuOpen && (
+                <div
+                  id="app-profile-menu"
+                  role="menu"
+                  aria-label="Ações do perfil"
+                  onKeyDown={handleProfileMenuKeyDown}
+                  onBlur={(event) => {
+                    if (
+                      !event.currentTarget.contains(
+                        event.relatedTarget as Node | null,
+                      )
+                    )
+                      setProfileMenuOpen(false);
+                  }}
+                  className="app-header__profile-popover"
+                >
+                  <div className="app-header__profile-summary">
+                    <ProfileAvatar
+                      image={session?.user.image ?? null}
+                      name={session?.user.name ?? null}
+                      className="app-header__profile-summary-avatar"
+                    />
+                    <span className="app-header__profile-summary-copy">
+                      <strong>{session?.user.name ?? 'Visitante'}</strong>
+                      <span>
+                        {session?.user.email ?? 'Sem conta conectada'}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="app-header__profile-menu-items">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => openSettingsSection('feedback')}
+                    >
+                      <MessageSquareText size={17} aria-hidden="true" />
+                      Feedback
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => openSettingsSection('account')}
+                    >
+                      <Settings size={17} aria-hidden="true" />
+                      Configurações
+                    </button>
+                    {session && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handleProfileLogout()}
+                      >
+                        <LogOut size={17} aria-hidden="true" />
+                        Sair da conta
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

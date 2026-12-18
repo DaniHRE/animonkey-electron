@@ -6,8 +6,10 @@ import type {
   ActivityFeedCursor,
   EpisodeProgressInput,
   FeedbackSubmissionInput,
+  FeedbackSubmissionUpdate,
   WatchLaterRemoteItem,
 } from './types/account';
+import { unwrapAccountIpcResult } from './electron/account-ipc-result.mts';
 import type { AnimeArtworkBridge, AnimeRating } from './types/anime';
 import {
   isProviderFailureReportInput,
@@ -66,7 +68,9 @@ contextBridge.exposeInMainWorld('animonkey', {
     listEpisodeProgress: () =>
       ipcRenderer.invoke('account:episode-progress:list'),
     upsertEpisodeProgress: (input: EpisodeProgressInput) =>
-      ipcRenderer.invoke('account:episode-progress:upsert', input),
+      ipcRenderer
+        .invoke('account:episode-progress:upsert', input)
+        .then(unwrapAccountIpcResult),
     removeEpisodeProgressForAnime: (animeId: string, deletedAt: number) =>
       ipcRenderer.invoke('account:episode-progress:remove-anime', {
         animeId,
@@ -98,6 +102,9 @@ contextBridge.exposeInMainWorld('animonkey', {
       }),
     submitFeedback: (input: FeedbackSubmissionInput) =>
       ipcRenderer.invoke('account:feedback:submit', input),
+    listFeedbackSubmissions: () => ipcRenderer.invoke('account:feedback:list'),
+    updateFeedbackSubmission: (input: FeedbackSubmissionUpdate) =>
+      ipcRenderer.invoke('account:feedback:update', input),
     reportProviderFailure: (input: ProviderFailureReportInput) => {
       if (!isProviderFailureReportInput(input)) {
         return Promise.reject(new Error('Relatório de provedor inválido.'));

@@ -4,7 +4,8 @@ This page is the index for current project guidance and historical records.
 
 ## Release records
 
-- [v1.4.0 release candidate](releases/1.4.0-candidate.md) — progressive episode and server discovery, initial aggregation status, and validation record.
+- [v1.4.1 release candidate](releases/1.4.1-candidate.md) — feedback history and attachments, playback preference, updated Anivexa runtime, and validation record.
+- [Published v1.4.0 release record](releases/1.4.0-candidate.md) — progressive episode and server discovery, initial aggregation status, and validation record.
 - [Published v1.3.3 release record](releases/1.3.3-candidate.md) — notification filter layout, package review, and deferred Anivexa/Supabase follow-up.
 - [Published v1.3.2 release record](releases/1.3.2-candidate.md) — ASS/SSA caption rendering and Windows package validation.
 - [Published v1.3.1 release record](releases/1.3.1-candidate.md) — Anivexa runtime refresh, caption-backed MMani support, Windows package evidence, and Supabase migration/bootstrap notes.
@@ -28,7 +29,7 @@ Start from the latest `dev`, create a focused branch, and open a pull request ag
 
 - [Discord feature and fix backlog](discord-feature-backlog.md) — requests from the project's private testers Discord, with current Electron coverage, relative difficulty, technical notes, and per-item branch guidance.
 - [Feedback-to-Issue workflow](feedback-issue-workflow.md) — maintainer review and GitHub Actions procedure for turning a Supabase feedback record into a categorized GitHub issue.
-- [GitHub feedback issue requirements](github-feedback-issue-requirements.md) — product requirements transcribed from GitHub feedback issues #9 and #10.
+- [GitHub feedback issue requirements](github-feedback-issue-requirements.md) — product requirements transcribed from GitHub feedback issues #9, #10, and #26.
 
 ## Notifications
 
@@ -41,9 +42,5 @@ Start from the latest `dev`, create a focused branch, and open a pull request ag
 ## Technical debt
 
 - [Technical debt index](technical-debt/README.md) — deferred issues with evidence and acceptance criteria.
-
-## Monitoring
-
-- [Anivexa provider health monitoring](anivexa-provider-health-monitoring.md) — scheduled provider probes, sanitized Supabase snapshots, status meanings, and workflow configuration.
 
 For repository structure, security rules, and local validation commands, see [AGENTS.md](../AGENTS.md). For branch and contribution practices, see [CONTRIBUTING.md](../CONTRIBUTING.md).

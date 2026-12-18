@@ -913,7 +913,7 @@ async function accountExport(userId: string): Promise<Response> {
     admin
       .from('feedback_submissions')
       .select(
-        'id,feedback_type,functional_area,title,description,consent_version,consented_at,created_at',
+        'id,feedback_type,functional_area,title,description,consent_version,consented_at,status,created_at,updated_at,attachment_base64,attachment_content_type,attachment_size_bytes',
       )
       .eq('user_id', userId),
     admin
@@ -1233,6 +1233,7 @@ async function feedbackSubmit(
   const title = stringField(submission.title, 120);
   const description = stringField(submission.description, 2000);
   const consentVersion = stringField(submission.consentVersion, 40);
+  const attachment = submission.attachment;
 
   if (
     !['suggestion', 'bug_report'].includes(type) ||
@@ -1251,19 +1252,137 @@ async function feedbackSubmit(
     throw new ApiError(400, 'invalid_feedback');
   }
 
-  const { error } = await admin.rpc('desktop_submit_feedback', {
-    p_user_id: userId,
-    p_type: type,
-    p_area: area,
-    p_title: title,
-    p_description: description,
-    p_consent_version: consentVersion,
-  });
+  let error: { message: string } | null;
+  if (attachment === undefined) {
+    ({ error } = await admin.rpc('desktop_submit_feedback', {
+      p_user_id: userId,
+      p_type: type,
+      p_area: area,
+      p_title: title,
+      p_description: description,
+      p_consent_version: consentVersion,
+    }));
+  } else {
+    const image = asObject(attachment);
+    const contentType = stringField(image.contentType, 32);
+    const base64 = stringField(image.base64, 699052);
+    const sizeBytes = image.sizeBytes;
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(contentType) ||
+      typeof sizeBytes !== 'number' ||
+      !Number.isSafeInteger(sizeBytes) ||
+      sizeBytes < 1 ||
+      sizeBytes > 512 * 1024 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)
+    ) {
+      throw new ApiError(400, 'invalid_feedback_attachment');
+    }
+
+    let bytes: Uint8Array;
+    try {
+      bytes = Uint8Array.from(atob(base64), (character) =>
+        character.charCodeAt(0),
+      );
+    } catch {
+      throw new ApiError(400, 'invalid_feedback_attachment');
+    }
+    const signatureIsValid =
+      contentType === 'image/jpeg'
+        ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+        : contentType === 'image/png'
+          ? bytes.length >= 8 &&
+            [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every(
+              (byte, index) => bytes[index] === byte,
+            )
+          : bytes.length >= 12 &&
+            new TextDecoder().decode(bytes.subarray(0, 4)) === 'RIFF' &&
+            new TextDecoder().decode(bytes.subarray(8, 12)) === 'WEBP';
+    if (bytes.byteLength !== sizeBytes || !signatureIsValid) {
+      throw new ApiError(400, 'invalid_feedback_attachment');
+    }
+
+    ({ error } = await admin.rpc('desktop_submit_feedback_with_attachment', {
+      p_user_id: userId,
+      p_type: type,
+      p_area: area,
+      p_title: title,
+      p_description: description,
+      p_consent_version: consentVersion,
+      p_attachment_base64: base64,
+      p_attachment_content_type: contentType,
+      p_attachment_size_bytes: sizeBytes,
+    }));
+  }
   if (error?.message.includes('too_many_feedback_submissions')) {
     throw new ApiError(429, 'too_many_feedback_submissions');
   }
   if (error) throw new ApiError(503, 'service_unavailable');
   return response(201, { success: true });
+}
+
+async function feedbackList(userId: string): Promise<Response> {
+  const { data, error } = await admin
+    .from('feedback_submissions')
+    .select(
+      'id,feedback_type,functional_area,title,description,status,created_at,updated_at',
+    )
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(600);
+  if (error) throw new ApiError(503, 'service_unavailable');
+  return response(200, {
+    submissions: (data ?? []).map((submission) => ({
+      id: submission.id,
+      type: submission.feedback_type,
+      area: submission.functional_area,
+      title: submission.title,
+      description: submission.description,
+      status: submission.status,
+      createdAt: submission.created_at,
+      updatedAt: submission.updated_at,
+    })),
+  });
+}
+
+async function feedbackUpdate(
+  userId: string,
+  body: JsonObject,
+): Promise<Response> {
+  const submission = asObject(body.submission);
+  const id = stringField(submission.id, 36);
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      id,
+    )
+  ) {
+    throw new ApiError(400, 'invalid_feedback');
+  }
+  const title = stringField(submission.title, 120);
+  const description = stringField(submission.description, 2000);
+  const { data, error } = await admin
+    .from('feedback_submissions')
+    .update({ title, description, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .eq('status', 'submitted')
+    .select(
+      'id,feedback_type,functional_area,title,description,status,created_at,updated_at',
+    )
+    .maybeSingle();
+  if (error) throw new ApiError(503, 'service_unavailable');
+  if (!data) throw new ApiError(409, 'feedback_not_editable');
+  return response(200, {
+    submission: {
+      id: data.id,
+      type: data.feedback_type,
+      area: data.functional_area,
+      title: data.title,
+      description: data.description,
+      status: data.status,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    },
+  });
 }
 
 async function providerFailureReport(
@@ -1316,6 +1435,10 @@ async function handle(request: Request): Promise<Response> {
   switch (action) {
     case 'feedback.submit':
       return await feedbackSubmit(auth.userId, body);
+    case 'feedback.list':
+      return await feedbackList(auth.userId);
+    case 'feedback.update':
+      return await feedbackUpdate(auth.userId, body);
     case 'provider-failure.report':
       return await providerFailureReport(auth.userId, body.report);
     case 'avatar.upload':

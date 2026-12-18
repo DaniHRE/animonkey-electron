@@ -20,6 +20,11 @@ are included in the body, and the corresponding feedback type and product-area
 labels are applied using the mapping below. Each issue also receives the
 `Automated` label and identifies the feedback automation in its context.
 
+Feedback may include one private JPEG, PNG, or WebP image up to 512 KiB. Review
+the image separately before sharing it with repository collaborators, and
+remove identifying or sensitive details. Do not copy image contents into an
+issue unless the owner explicitly approves sharing that image.
+
 If you want Codex to prepare text for you to publish, tell it to draft only.
 Codex will not create the issue. You can then use the manual workflow below.
 
@@ -64,6 +69,26 @@ before publishing; the Codex-assisted path expects the repository labels to
 exist. No additional issue form or project-field configuration is required for
 feedback transfer because the reviewed issue content and category metadata are
 supplied by the selected path.
+
+## Feedback status tracking
+
+Signed-in users can review their own submissions in Settings > Feedback and edit
+the title and description while a submission is still `submitted`. Once a
+maintainer marks it `read` or `in_progress`, the user can still view it but can
+no longer edit it. The desktop API never accepts a status from the client.
+
+Maintainers update status in the Supabase SQL Editor after reviewing the
+submission:
+
+```sql
+UPDATE public.feedback_submissions
+SET status = 'read'
+WHERE id = '<feedback-uuid>' AND status = 'submitted';
+```
+
+Use `in_progress` when implementation begins. The accepted values are
+`submitted`, `read`, and `in_progress`; status changes do not extend the
+existing 180-day retention period.
 
 ## GitHub Actions configuration
 

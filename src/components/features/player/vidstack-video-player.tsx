@@ -33,6 +33,12 @@ import {
   normalizeSubtitleSize,
   SUBTITLE_SIZE_PREFERENCE_KEY,
 } from '@/lib/subtitle-appearance';
+import {
+  AUDIO_LANGUAGE_PREFERENCE_KEY,
+  DEFAULT_AUDIO_LANGUAGE,
+  findPreferredAudioTrackIndex,
+  normalizeAudioLanguagePreference,
+} from '@/lib/audio-language-preference';
 import '@vidstack/react/player/styles/default/theme.css';
 import '@vidstack/react/player/styles/default/layouts/video.css';
 import './vidstack-video-player.css';
@@ -160,6 +166,12 @@ export function VidstackVideoPlayer({
     DEFAULT_SUBTITLE_SIZE,
   );
   const subtitleSize = normalizeSubtitleSize(savedSubtitleSize);
+  const { value: savedAudioLanguage, loaded: audioLanguagePreferenceLoaded } =
+    useLocalPreference<unknown>(
+      AUDIO_LANGUAGE_PREFERENCE_KEY,
+      DEFAULT_AUDIO_LANGUAGE,
+    );
+  const audioLanguage = normalizeAudioLanguagePreference(savedAudioLanguage);
   const volumePreferenceReady = useRef(false);
   const sourceKey =
     sourceId ??
@@ -200,6 +212,7 @@ export function VidstackVideoPlayer({
   const seekPending = useRef(false);
   const playbackRequested = useRef(false);
   const sourcesRef = useRef(sources);
+  const audioPreferenceAttempt = useRef<string | null>(null);
 
   const activeSource =
     resolvedSource.kind === 'media' ? resolvedSource.url : '';
@@ -326,6 +339,34 @@ export function VidstackVideoPlayer({
     [playerVolume, updateVolumePreference, volumePreferenceLoaded],
   );
 
+  const applyPreferredAudioTrack = useCallback(() => {
+    const player = playerRef.current;
+    const attemptKey = `${playbackKey}:${audioLanguage}`;
+    if (
+      !player ||
+      !audioLanguagePreferenceLoaded ||
+      audioLanguage === DEFAULT_AUDIO_LANGUAGE ||
+      audioPreferenceAttempt.current === attemptKey ||
+      player.audioTracks.length === 0
+    )
+      return;
+
+    audioPreferenceAttempt.current = attemptKey;
+    const trackIndex = findPreferredAudioTrackIndex(
+      Array.from(player.audioTracks, (track) => ({
+        language: track?.language ?? '',
+      })),
+      audioLanguage,
+    );
+    const preferredTrack = player.audioTracks[trackIndex];
+    if (trackIndex < 0 || !preferredTrack || preferredTrack.selected) return;
+    player.remoteControl.changeAudioTrack(trackIndex);
+  }, [audioLanguage, audioLanguagePreferenceLoaded, playbackKey]);
+
+  useEffect(() => {
+    applyPreferredAudioTrack();
+  }, [applyPreferredAudioTrack]);
+
   const retryPlayback = useCallback(() => {
     resumed.current = false;
     resetPlayback();
@@ -402,6 +443,7 @@ export function VidstackVideoPlayer({
           playsInline
           preload="none"
           onProviderChange={handleProviderChange}
+          onAudioTracksChange={applyPreferredAudioTrack}
           onVolumeChange={handleVolumeChange}
           onPlay={() => {
             playbackRequested.current = true;

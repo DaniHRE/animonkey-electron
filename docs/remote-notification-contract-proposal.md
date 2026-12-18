@@ -8,7 +8,7 @@
 
 Extend the existing offline notification center with broadcast messages maintained by Animonkey. The feed may carry system maintenance, curated provider-health notices, global moderation notices, new-anime announcements, followed-anime spotlights, and global trending-anime announcements.
 
-Keep the feed separate from local episode and application-update events. The `anivexa_provider_health` table from DISC-29 remains an operational probe snapshot; it is not exposed to clients. Provider-health messages are manually reviewed before publication. The feed carries global policy or service notices only, not account-specific moderation decisions. Followed-anime spotlights are filtered against the local follow list; the app does not send follow data to Supabase.
+Keep the feed separate from local episode and application-update events. The `anivexa_provider_health` table from DISC-29 is retained as a private legacy snapshot; it is not exposed to clients or refreshed automatically. Provider-health messages are manually reviewed before publication. The feed carries global policy or service notices only, not account-specific moderation decisions. Followed-anime spotlights are filtered against the local follow list; the app does not send follow data to Supabase.
 
 ## Notification categories
 

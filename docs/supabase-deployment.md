@@ -6,13 +6,15 @@ The app-specific steps target a managed Supabase project. Running the Supabase p
 
 ## Migration history and bootstrap prerequisite
 
+**Current deployment status (last checked 2026-12-17):** The active `animonkey` project has 14 recorded migrations. Feedback tracking (`20261217221200_feedback_submission_tracking`) and image attachments (`20261217221215_feedback_submission_images`) were applied and verified. The `desktop-api` Edge Function is active at version 12 with gateway JWT verification disabled, preserving its existing setting. Version 12 adds the authenticated feedback list and update actions and validates optional image attachments.
+
 **Production read-only status (last checked 2026-12-10):** The active `animonkey` project has 12 migration-ledger entries, and the repository has 12 tracked migration files. All 12 version/name pairs match. The SQL body comparison from 2026-12-09 normalized CRLF/LF line endings and trailing whitespace; it was not byte-for-byte. The older 12-remote-versus-9-local snapshot was reconciled locally in commit `927e4d2`: three missing baseline files were restored from SQL recorded in the remote ledger, and four filenames were corrected to their applied remote versions.
 
 The migration reconciliation changed repository files only. No SQL was applied to production, and `supabase db push` was not run against production. The older 12-remote-versus-9-local discrepancy and its three missing baseline files/four version mismatches are resolved; the current repository and production ledger both contain 12 matching version/name pairs. Earlier disposable QA projects were used for MCP-only bootstrap runs and deleted after owner confirmation; those runs generated replacement `20261210...` ledger versions and did not prove CLI parity. The project `animonkey-bootstrap-cli-qa` (ref `pvglozokvpgmfgwjoluc`) was created empty. On 2026-12-10, Supabase CLI 3.5.0 applied the guarded bootstrap using `db query --file --remote`, applied all 12 checked-in migrations using `migration up --remote`, and verified them using `migration list --remote`; all 12 local versions matched the remote ledger. Supabase MCP independently confirmed all 12 version/name pairs. Read-only SQL found 16 tables across `public` and `next_auth`, all with RLS enabled, the expected private-schema/table grants, the expected extensions, both active retention jobs at their documented schedules, and no rows in the verified account/library tables. The CLI output labeled the target environment `production`, but the project name and explicit ref were the separate QA project; the production ref was never targeted. The owner confirmed permanent deletion on 2026-12-10. The Dashboard displayed a deletion-success toast, and the project list now contains only production `animonkey`. No production write or `supabase db push` was performed. Keep the clean-project verification in [TD-SUPABASE-001](technical-debt/README.md); do not use production as a bootstrap target.
 
 The recorded migration set is not self-contained for an empty Supabase project. The first recorded migration creates the `next_auth` schema but assumes that its adapter tables (`next_auth.users`, `next_auth.sessions`, `next_auth.accounts`, and `next_auth.verification_tokens`) already exist; it does not create those tables. The guarded `supabase/bootstrap/next_auth_schema.sql` file provides that prerequisite outside the migration ledger. Earlier MCP-only bootstraps verified the SQL path but did not establish CLI version parity. The separate 2026-12-10 CLI replay verified the bootstrap and migration ledger on a fresh QA project; the project was deleted after confirmation. See [TD-SUPABASE-001](technical-debt/README.md) for evidence.
 
-The Anivexa runtime update adds `anihq`, `pahenime`, and `anipm` to optional provider-failure reporting, and replaces `mkissa` and `senshi` in the provider-health monitor. On 2026-11-26, migration `20261126214547_update_anivexa_provider_allowlists.sql` was applied to the connected `animonkey` project as a targeted migration and recorded in its migration history. The two retired providers' latest health snapshots were removed, and the provider constraints were verified against the current runtime inventory. The `desktop-api` function was deployed as active version 11 with its existing gateway JWT setting preserved. The migration files and connected history are now aligned; no database write was needed for that reconciliation.
+The Anivexa runtime update adds `anihq`, `pahenime`, and `anipm` to optional provider-failure reporting, and replaces `mkissa` and `senshi` in the provider-health allowlist. On 2026-11-26, migration `20261126214547_update_anivexa_provider_allowlists.sql` was applied to the connected `animonkey` project as a targeted migration and recorded in its migration history. The two retired providers' latest health snapshots were removed, and the provider constraints were verified against the runtime inventory at that time. The `desktop-api` function was deployed as active version 11 with its existing gateway JWT setting preserved. The migration files and connected history are now aligned; no database write was needed for that reconciliation. This `dev` branch removes the scheduled provider-monitor workflow and script. GitHub will continue running the default-branch copy until this change is integrated there. The deployed health table and migration history remain; its snapshots stop refreshing once the scheduled workflow is removed from the default branch.
 
 The clean-project bootstrap evidence does not cover project-specific feature setup. Data API exposure, Storage setup, and deployment to a separate project remain requirements for any future project. No account/application smoke test was performed against the disposable QA projects; the owner separately confirms all Animonkey 1.3.3 smoke tests passed, so no release smoke test remains open. These notes do not imply that the connected production project's features are down.
 
@@ -20,16 +22,16 @@ The steps below document the required deployment order. The bootstrap script and
 
 ## Current connected project
 
-The project status and migration ledger were rechecked read-only through Supabase MCP on 2026-12-10; Edge Function details were last checked on 2026-12-09:
+The project status, migration ledger, and Edge Function were verified through Supabase MCP on 2026-12-17:
 
 - Project name: `animonkey`
 - Region: `sa-east-1` (São Paulo)
 - Project status: active and healthy
 - Organization plan: Free (last checked 2026-11-26)
 - Database engine: PostgreSQL `17.11.0.003` (PostgreSQL 17)
-- Edge Functions: `desktop-api` is active at version 11, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
+- Edge Functions: `desktop-api` is active at version 12, with JWT verification disabled at the gateway because the function validates its own desktop bearer sessions.
 
-The connected database records 12 unique migrations, and all 12 remote version/name pairs match the local migration filenames. No database write was performed during these checks.
+The connected database records 14 unique migrations, and all 14 remote version/name pairs match the local migration filenames. Read-only verification confirmed the feedback columns and RPC permissions after the two migrations were applied.
 
 ### Changes in the 1.1.0 Supabase scope
 
@@ -37,7 +39,7 @@ The following Supabase-backed features are present in the connected project:
 
 - Provider failure reporting: a private, RLS-enabled table, a restricted submission RPC, and the 30-day cleanup job. No reports are stored currently.
 - Feedback intake: a private, RLS-enabled table, a consent/rate-limited submission RPC, and the 180-day cleanup job. The 50-row read returned two submissions; both matched closed GitHub issues #9 and #10. No raw feedback text or account identifiers are recorded here.
-- Anivexa health: a private, RLS-enabled table with one current row per provider. The scheduled workflow updates these sanitized snapshots.
+- Anivexa health: a private, RLS-enabled table retaining sanitized snapshots from the monitoring workflow. This `dev` branch removes the workflow; automated updates stop when that removal reaches the default branch.
 - Remote notifications: a public-read, 4 KiB JSON bucket and an empty feed object at `v1/feed.json`. The bucket and object were provisioned; the feature has not published any messages.
 - Desktop API: active version 11, which includes the account API and the current feedback and provider-reporting endpoints.
 
@@ -45,24 +47,25 @@ The older account, sync, ratings, activity-feed, and avatar components are also 
 
 ### Supabase-backed application features
 
-| Feature                           | Supabase components                                                                              | Behavior                                                                                                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop account and sessions      | `desktop-api`, `next_auth.users`, `desktop_sessions`, refresh-token and login-attempt tables     | Registration, login, refresh, logout, account/profile updates, password changes, and device sessions use a server-side custom API. The renderer never receives a server key.                                  |
-| Optional account sync             | `watch_later`, `episode_progress`, `anime_ratings`, `desktop_sync_tombstones`, and `desktop-api` | Signed-in users can sync supported library, progress, and rating data. Local data remains usable offline. Tombstones carry deletions across devices.                                                          |
-| Activity feed and privacy         | `activity_feed`, profile privacy settings, and database triggers                                 | Started-watching, completed-episode, and rating activity is generated server-side according to the user's sharing preference.                                                                                 |
-| Avatar images                     | Public `avatars` Storage bucket and `desktop-api`                                                | The API validates and manages profile images. The existing bucket accepts JPEG, PNG, WebP, and GIF.                                                                                                           |
-| Feedback intake                   | `feedback_submissions`, `desktop_submit_feedback`, `desktop-api`, and `pg_cron`                  | Authenticated users may submit consented suggestions or bug reports. A scheduled job deletes records after 180 days. A separate manually dispatched GitHub workflow can turn reviewed feedback into an issue. |
-| Optional provider failure reports | `provider_failure_reports`, `desktop_report_provider_failure`, `desktop-api`, and `pg_cron`      | With opt-in, an authenticated client can report allow-listed HTTP 502/503/504 provider lookup failures. Reports are deduplicated and rate-limited, then deleted after 30 days.                                |
-| Anivexa provider health           | Private-to-clients `anivexa_provider_health` table and scheduled GitHub Actions workflow         | Every six hours, a GitHub runner invokes the pinned Anivexa runtime locally and writes one sanitized latest-status row per provider. It does not require a remotely hosted Anivexa API.                       |
-| Maintainer announcements          | Public `desktop-notifications` Storage bucket and static JSON file                               | The client reads a reviewed broadcast feed at most every six hours with jitter. It does not use an Edge Function, application-table query, Realtime subscription, or account identifier for feed reads.       |
+| Feature                           | Supabase components                                                                              | Behavior                                                                                                                                                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop account and sessions      | `desktop-api`, `next_auth.users`, `desktop_sessions`, refresh-token and login-attempt tables     | Registration, login, refresh, logout, account/profile updates, password changes, and device sessions use a server-side custom API. The renderer never receives a server key.                                                                                                    |
+| Optional account sync             | `watch_later`, `episode_progress`, `anime_ratings`, `desktop_sync_tombstones`, and `desktop-api` | Signed-in users can sync supported library, progress, and rating data. Local data remains usable offline. Tombstones carry deletions across devices.                                                                                                                            |
+| Activity feed and privacy         | `activity_feed`, profile privacy settings, and database triggers                                 | Started-watching, completed-episode, and rating activity is generated server-side according to the user's sharing preference.                                                                                                                                                   |
+| Avatar images                     | Public `avatars` Storage bucket and `desktop-api`                                                | The API validates and manages profile images. The existing bucket accepts JPEG, PNG, WebP, and GIF.                                                                                                                                                                             |
+| Feedback intake                   | `feedback_submissions`, feedback submission RPCs, `desktop-api`, and `pg_cron`                   | Authenticated users may submit, review, and edit their own consented feedback while it is still submitted, optionally with one private JPEG, PNG, or WebP image up to 512 KiB. Maintainers manage status. Records and images follow the 180-day retention and account deletion. |
+| Optional provider failure reports | `provider_failure_reports`, `desktop_report_provider_failure`, `desktop-api`, and `pg_cron`      | With opt-in, an authenticated client can report allow-listed HTTP 502/503/504 provider lookup failures. Reports are deduplicated and rate-limited, then deleted after 30 days.                                                                                                  |
+| Anivexa provider health (legacy)  | Private-to-clients `anivexa_provider_health` table                                               | Retains sanitized provider snapshots. This `dev` branch removes the writer; the default-branch workflow remains active until this change is integrated there.                                                                                                                   |
+| Maintainer announcements          | Public `desktop-notifications` Storage bucket and static JSON file                               | The client reads a reviewed broadcast feed at most every six hours with jitter. It does not use an Edge Function, application-table query, Realtime subscription, or account identifier for feed reads.                                                                         |
 
 AniList catalog requests, the embedded Anivexa playback runtime, offline library state, and local episode notifications do not depend on Supabase. Only the account-backed features above require the desktop API.
 
 ### Database, scheduled jobs, and Storage state
 
-- The provider health table has one current row for each of the 12 providers. A read-only check on 2026-12-03 at 06:39 UTC found 4 healthy, 6 unavailable, and 2 indeterminate statuses. These are sample-monitor results, not provider-wide availability guarantees. The retired `mkissa` and `senshi` providers are absent; `anihq` and `pahenime` are present.
+- The last documented read-only check of the provider health table was on 2026-12-03 at 06:39 UTC: it found 12 sample rows, with 4 healthy, 6 unavailable, and 2 indeterminate statuses. These observations were never provider-wide availability guarantees. The scheduled workflow continues on the default branch until this change is integrated.
 - The feedback table contains two submissions; both match closed issues #9 and #10. The provider failure report table has no submissions (count: 0).
 - Both cleanup jobs are active: provider failure reports are retained for 30 days, and feedback records for 180 days.
+- Feedback status tracking adds a local migration and `desktop-api` actions for listing and editing each user's own submissions. These changes have not been applied to the connected project; deploy the migration before deploying the matching function update.
 - The existing public `avatars` bucket is limited to image MIME types.
 - The `desktop-notifications` bucket is public-read, limited to JSON and 4,096 bytes per object. Its only object is `v1/feed.json` (89 bytes), with `Cache-Control: max-age=3600`. The feed is empty; no broadcast messages are published. There are no broad Storage object write policies.
 - The notification feed adds no Edge Function calls. At 20 active client profiles, its conservative estimate is up to 2,500 reads and about 10.24 MB per month. Total project egress was not inspected during this audit.
@@ -71,14 +74,14 @@ AniList catalog requests, the embedded Anivexa playback runtime, offline library
 
 Configure these in the repository that will run the workflows:
 
-| Name                            | GitHub setting      | Used by                                                                                                                           |
-| ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_DESKTOP_API_URL`          | Repository variable | Windows CI and stable package builds; use the project's `/functions/v1/desktop-api` URL.                                          |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Repository variable | Windows CI and stable package builds. This public key may be bundled in the app.                                                  |
-| `SUPABASE_PROJECT_URL`          | Repository variable | Provider monitor and reviewed-feedback workflows.                                                                                 |
-| `SUPABASE_SECRET_API_KEY`       | Repository secret   | Server-side REST writes for the provider monitor and reviewed-feedback workflow. Never expose it to Vite, Electron, or a package. |
+| Name                            | GitHub setting      | Used by                                                                                                      |
+| ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `VITE_DESKTOP_API_URL`          | Repository variable | Windows CI and stable package builds; use the project's `/functions/v1/desktop-api` URL.                     |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Repository variable | Windows CI and stable package builds. This public key may be bundled in the app.                             |
+| `SUPABASE_PROJECT_URL`          | Repository variable | Manually dispatched reviewed-feedback workflow.                                                              |
+| `SUPABASE_SECRET_API_KEY`       | Repository secret   | Server-side REST access for the reviewed-feedback workflow. Never expose it to Vite, Electron, or a package. |
 
-The scheduled monitor runs at 00:00, 06:00, 12:00, and 18:00 UTC. On 2026-12-03, both the provider-monitor and reviewed-feedback workflows were present and active on the repository's default branch. GitHub only runs scheduled workflows from the repository's default branch; the feedback workflow remains manually dispatched. See [provider health monitoring](anivexa-provider-health-monitoring.md) and the [feedback-to-Issue workflow](feedback-issue-workflow.md) for the full procedures.
+The reviewed-feedback workflow remains manually dispatched. See the [feedback-to-Issue workflow](feedback-issue-workflow.md) for its procedure.
 
 ## Deployment sequence for an independent project
 
@@ -174,7 +177,7 @@ After the adapter tables are present and the project is linked:
 
 1. Authenticate the CLI with `supabase login`.
 2. Link the working copy to the new project with `supabase link --project-ref <project-ref>`.
-3. Compare the local and remote migration history with `supabase migration list --remote`; the checked-in files should match the 12 recorded versions.
+3. Compare the local and remote migration history with `supabase migration list --remote`; the 12 baseline migrations and the feedback tracking and image migrations applied on 2026-12-17 should be present.
 4. Preview pending changes using `supabase db push --dry-run --remote`.
 5. Review the preview, then apply with `supabase db push --remote`.
 
@@ -192,6 +195,8 @@ The CLI tracks applied files in Supabase's migration history. When using SQL Edi
 10. `20261124011630_feedback_intake.sql`
 11. `20261124020952_anivexa_provider_health.sql`
 12. `20261126214547_update_anivexa_provider_allowlists.sql`
+13. `20261217221200_feedback_submission_tracking.sql`
+14. `20261217221215_feedback_submission_images.sql`
 
 Manual SQL execution does not automatically add those files to the CLI migration ledger. After verifying that a migration's SQL has actually been applied, `supabase migration repair <version> --status applied --remote` can update its history record; it does not run the SQL. Use repair only to record a migration that has already been applied, never as a substitute for applying or verifying its SQL.
 
@@ -239,7 +244,6 @@ For GitHub builds, configure the four repository variables/secrets in the table 
 - Confirm `next_auth` is exposed and the server-side function can reach its tables and RPCs.
 - Confirm both retention jobs are active in `cron.job`.
 - Fetch `/storage/v1/object/public/desktop-notifications/v1/feed.json` and verify HTTP 200, JSON content type, and the expected cache header.
-- Run the provider monitor manually and confirm it writes only the latest sanitized provider snapshot.
 - Test account registration, login, session refresh, sync, feedback submission, and the optional provider-reporting path in a non-production project before distributing a build.
 
 For current CLI behavior, see the official [Supabase migration workflow](https://supabase.com/docs/guides/local-development/cli-workflows), [Edge Function deployment guide](https://supabase.com/docs/guides/functions/deploy), and [function secrets guide](https://supabase.com/docs/guides/functions/secrets).

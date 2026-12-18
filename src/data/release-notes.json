@@ -1,4 +1,63 @@
 {
+  "1.4.1": {
+    "eyebrow": "ATUALIZAÇÃO 1.4.1",
+    "title": "Feedbacks acompanhados. Reprodução mais pessoal.",
+    "summary": "Envie feedbacks com imagens, acompanhe seus envios em uma tela separada e escolha seu idioma de áudio preferido.",
+    "highlights": [
+      {
+        "icon": "discover",
+        "title": "Feedbacks em um só lugar",
+        "description": "Envie sugestões, acompanhe o status e edite feedbacks que ainda não foram lidos."
+      },
+      {
+        "icon": "library",
+        "title": "Imagens anexadas ao feedback",
+        "description": "Anexe imagens JPEG, PNG ou WebP de até 512 KiB para explicar melhor uma sugestão ou problema."
+      },
+      {
+        "icon": "play",
+        "title": "Idioma de áudio preferido",
+        "description": "Defina o idioma de áudio preferido e mantenha a seleção manual quando não houver correspondência."
+      },
+      {
+        "icon": "sync",
+        "title": "Fontes Anivexa atualizadas",
+        "description": "O runtime local volta a incluir Pahenime e deixa de consultar a fonte AniWaves."
+      }
+    ],
+    "githubRelease": {
+      "summary": "Animonkey 1.4.1 adds feedback history and image attachments, improves account navigation and playback preferences, and updates the embedded Anivexa runtime.",
+      "sections": [
+        {
+          "title": "Feedback submissions",
+          "details": [
+            "Signed-in users can view the status of their feedback and edit submissions that have not been read. Creating a submission and reviewing personal submissions now have separate, simpler views.",
+            "Attach an optional JPEG, PNG, or WebP image up to 512 KiB. The existing consent, privacy, and 180-day retention rules continue to apply. The matching Supabase schema and desktop API changes were deployed before this release."
+          ]
+        },
+        {
+          "title": "Playback preferences and sources",
+          "details": [
+            "Choose a preferred audio language. The player selects a matching track when available and preserves the existing provider selection when there is no match.",
+            "Update the pinned Anivexa fork to `da5cb81`, restoring Pahenime and removing the retired AniWaves source from the runtime."
+          ]
+        },
+        {
+          "title": "Account navigation and reliability",
+          "details": [
+            "Add profile quick actions and make settings navigation clearer, including separate tabs for creating feedback and viewing personal submissions.",
+            "Handle expected Anivexa request cancellation and timeout results cleanly, and avoid noisy account-sync errors when the service is unavailable."
+          ]
+        },
+        {
+          "title": "Maintenance",
+          "details": [
+            "Remove the unused scheduled provider-health monitoring workflow and probe script. Existing Supabase health-table migrations and stored snapshots are retained; the retired monitor no longer updates them."
+          ]
+        }
+      ]
+    }
+  },
   "1.4.0": {
     "eyebrow": "ATUALIZAÇÃO 1.4.0",
     "title": "Encontre fontes de streaming mais cedo.",

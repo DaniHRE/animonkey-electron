@@ -515,15 +515,17 @@
 }
 
 .app-header__account {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  place-items: center;
-  overflow: hidden;
+  display: flex;
+  min-width: 38px;
+  height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 10px 3px 3px;
   border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 50%;
+  border-radius: 999px;
   background: rgb(255 255 255 / 4%);
+  color: rgb(255 255 255 / 90%);
+  cursor: pointer;
   transition:
     border-color 140ms ease,
     background-color 140ms ease,
@@ -542,12 +544,146 @@
   outline-offset: 3px;
 }
 
+.app-header__account:focus-visible {
+  outline: 2px solid #49d77a;
+  outline-offset: 3px;
+}
+
+.app-header__profile-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
 .app-header__account-avatar {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
   object-fit: cover;
   font-size: 11px;
+}
+
+.app-header__account-name {
+  max-width: 110px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-header__account-chevron {
+  flex: 0 0 auto;
+  color: rgb(255 255 255 / 48%);
+  transition: transform 150ms ease;
+}
+
+.app-header__account-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.app-header__profile-popover {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(290px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 14px;
+  background: #151719;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 48%);
+  animation: app-profile-menu-in 140ms ease-out both;
+}
+
+.app-header__profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.app-header__profile-summary-avatar {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.app-header__profile-summary-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.app-header__profile-summary-copy strong,
+.app-header__profile-summary-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-header__profile-summary-copy strong {
+  color: rgb(255 255 255 / 92%);
+  font-size: 13px;
+}
+
+.app-header__profile-summary-copy span {
+  color: rgb(255 255 255 / 45%);
+  font-size: 11px;
+}
+
+.app-header__profile-menu-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px;
+}
+
+.app-header__profile-menu-items button {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: rgb(255 255 255 / 76%);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.app-header__profile-menu-items button:hover,
+.app-header__profile-menu-items button:focus-visible {
+  border-color: rgb(255 255 255 / 7%);
+  background: rgb(255 255 255 / 6%);
+  color: #fff;
+  outline: none;
+}
+
+.app-header__profile-menu-items button:focus-visible {
+  box-shadow: 0 0 0 2px rgb(73 215 122 / 45%);
+}
+
+.app-header__profile-menu-items button svg {
+  color: #70e793;
+}
+
+@keyframes app-profile-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .app-header__search-input {
@@ -632,6 +768,15 @@
       minmax(0, 1fr);
     column-gap: 8px;
   }
+
+  .app-header__account-name {
+    display: none;
+  }
+
+  .app-header__account {
+    gap: 4px;
+    padding-right: 7px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -663,6 +808,12 @@
   .app-window-titlebar__navigation-button,
   .app-header__search-icon,
   .app-header__search-input {
+    animation: none;
+    transition: none;
+  }
+
+  .app-header__account-chevron,
+  .app-header__profile-popover {
     animation: none;
     transition: none;
   }
