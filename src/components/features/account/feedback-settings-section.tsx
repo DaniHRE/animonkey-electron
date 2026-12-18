@@ -71,6 +71,7 @@ export function FeedbackSettingsSection({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyRevision, setHistoryRevision] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editArea, setEditArea] = useState<FeedbackFunctionalArea>('other');
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
@@ -543,6 +544,24 @@ export function FeedbackSettingsSection({
                     {editingId === submission.id ? (
                       <div className="mt-4 flex flex-col gap-3">
                         <label className="flex flex-col gap-2 text-sm font-semibold">
+                          Área
+                          <select
+                            value={editArea}
+                            onChange={(event) =>
+                              setEditArea(
+                                event.target.value as FeedbackFunctionalArea,
+                              )
+                            }
+                            className="min-h-10 rounded-lg border border-white/10 bg-[#17191d] px-3 text-sm text-white outline-none focus-visible:border-[#49d77a] focus-visible:ring-2 focus-visible:ring-[#49d77a]/30"
+                          >
+                            {feedbackAreas.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="flex flex-col gap-2 text-sm font-semibold">
                           Título
                           <input
                             required
@@ -592,6 +611,7 @@ export function FeedbackSettingsSection({
                               void window.animonkey.account
                                 .updateFeedbackSubmission({
                                   id: submission.id,
+                                  area: editArea,
                                   title: editTitle,
                                   description: editDescription,
                                 })
@@ -628,6 +648,7 @@ export function FeedbackSettingsSection({
                             type="button"
                             onClick={() => {
                               setEditingId(submission.id);
+                              setEditArea(submission.area);
                               setEditTitle(submission.title);
                               setEditDescription(submission.description);
                               setHistoryError(null);

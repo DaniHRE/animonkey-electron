@@ -1360,11 +1360,31 @@ async function feedbackUpdate(
   ) {
     throw new ApiError(400, 'invalid_feedback');
   }
+  const area = stringField(submission.area, 32);
+  if (
+    ![
+      'discovery',
+      'catalog',
+      'player',
+      'library',
+      'account',
+      'notifications',
+      'interface',
+      'other',
+    ].includes(area)
+  ) {
+    throw new ApiError(400, 'invalid_feedback');
+  }
   const title = stringField(submission.title, 120);
   const description = stringField(submission.description, 2000);
   const { data, error } = await admin
     .from('feedback_submissions')
-    .update({ title, description, updated_at: new Date().toISOString() })
+    .update({
+      functional_area: area,
+      title,
+      description,
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', id)
     .eq('user_id', userId)
     .eq('status', 'submitted')

@@ -60,6 +60,7 @@ export interface FeedbackSubmissionRecord {
 
 export interface FeedbackSubmissionUpdate {
   id: string;
+  area: FeedbackFunctionalArea;
   title: string;
   description: string;
 }
