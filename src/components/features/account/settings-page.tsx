@@ -923,9 +923,6 @@ export function SettingsPage() {
     <section className="settings-page mx-auto grid w-full max-w-[1320px] grid-cols-1 gap-4 md:grid-cols-[220px_minmax(0,1fr)] md:gap-6 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8">
       <aside className="min-w-0">
         <div className="md:sticky md:top-[calc(var(--app-header-height)+1rem)]">
-          <p className="mb-3 px-3 text-[11px] font-bold tracking-[0.16em] text-white/35 uppercase">
-            Configurações
-          </p>
           <nav
             role="tablist"
             aria-label="Seções de configurações"
@@ -940,7 +937,7 @@ export function SettingsPage() {
               >
                 <p
                   aria-hidden="true"
-                  className="hidden px-3 pb-1 text-[10px] font-bold tracking-[0.14em] text-white/30 uppercase md:block"
+                  className="hidden px-3 pb-1.5 text-[11px] font-semibold tracking-wide text-white/55 md:block"
                 >
                   {group.label}
                 </p>
