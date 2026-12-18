@@ -150,6 +150,15 @@
   color: #67e58f;
 }
 
+.app-sidebar [data-sidebar-link].is-dragging {
+  opacity: 0.45;
+}
+
+.app-sidebar [data-sidebar-link].is-drop-target {
+  outline: 1px dashed #49d77a;
+  outline-offset: 2px;
+}
+
 .app-sidebar [data-sidebar-link].is-active::before {
   position: absolute;
   top: 9px;
