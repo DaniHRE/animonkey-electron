@@ -440,6 +440,7 @@ export function VidstackVideoPlayer({
           poster={poster}
           volume={playerVolume}
           src={{ src: activeSource, type: sourceType }}
+          keyTarget="document"
           playsInline
           preload="none"
           onProviderChange={handleProviderChange}
