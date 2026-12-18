@@ -44,15 +44,26 @@ export function getSubtitleFormat(url: string): 'ass' | 'ssa' | null {
   }
 }
 
+function isAssSubtitle(subtitle: EpisodeSubtitle): boolean {
+  return (
+    subtitle.format === 'ass' ||
+    subtitle.format === 'ssa' ||
+    getSubtitleFormat(subtitle.url) !== null
+  );
+}
+
 export function filterSubtitles(
   subtitles: EpisodeSubtitle[],
 ): EpisodeSubtitle[] {
-  const seen = new Set<SupportedSubtitleLanguage>();
-  return subtitles.filter((subtitle) => {
-    if (subtitle.kind !== 'captions' || !subtitle.lang) return false;
+  const selected = new Map<SupportedSubtitleLanguage, EpisodeSubtitle>();
+  for (const subtitle of subtitles) {
+    if (subtitle.kind !== 'captions' || !subtitle.lang) continue;
     const language = normalizeSubtitleLanguage(subtitle.lang);
-    if (!language || seen.has(language)) return false;
-    seen.add(language);
-    return true;
-  });
+    if (!language) continue;
+
+    const current = selected.get(language);
+    if (!current || (!isAssSubtitle(current) && isAssSubtitle(subtitle)))
+      selected.set(language, subtitle);
+  }
+  return [...selected.values()];
 }

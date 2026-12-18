@@ -341,23 +341,25 @@ export function VidstackVideoPlayer({
 
   const applyPreferredAudioTrack = useCallback(() => {
     const player = playerRef.current;
-    const attemptKey = `${playbackKey}:${audioLanguage}`;
+    const audioTracks = player
+      ? Array.from(player.audioTracks, (track) => ({
+          language: track?.language ?? '',
+        }))
+      : [];
+    const trackSetKey = audioTracks
+      .map((track) => track.language.trim().replaceAll('_', '-').toLowerCase())
+      .join(',');
+    const attemptKey = `${playbackKey}:${audioLanguage}:${trackSetKey}`;
     if (
       !player ||
       !audioLanguagePreferenceLoaded ||
-      audioLanguage === DEFAULT_AUDIO_LANGUAGE ||
       audioPreferenceAttempt.current === attemptKey ||
-      player.audioTracks.length === 0
+      audioTracks.length === 0
     )
       return;
 
     audioPreferenceAttempt.current = attemptKey;
-    const trackIndex = findPreferredAudioTrackIndex(
-      Array.from(player.audioTracks, (track) => ({
-        language: track?.language ?? '',
-      })),
-      audioLanguage,
-    );
+    const trackIndex = findPreferredAudioTrackIndex(audioTracks, audioLanguage);
     const preferredTrack = player.audioTracks[trackIndex];
     if (trackIndex < 0 || !preferredTrack || preferredTrack.selected) return;
     player.remoteControl.changeAudioTrack(trackIndex);
