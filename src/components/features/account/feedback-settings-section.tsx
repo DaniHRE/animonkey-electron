@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, KeyboardEvent } from 'react';
+import type { ClipboardEvent, FormEvent, KeyboardEvent } from 'react';
 import type {
   AccountSession,
   FeedbackFunctionalArea,
@@ -163,6 +163,19 @@ export function FeedbackSettingsSection({
     setAttachment(file);
   };
 
+  const handlePasteImage = (event: ClipboardEvent<HTMLFormElement>) => {
+    if (submitting) return;
+    const file = Array.from(event.clipboardData.items)
+      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .find((item): item is File => item !== null);
+    if (!file) return;
+
+    event.preventDefault();
+    if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+    handleAttachmentChange(file);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!session || !consented || submitting) return;
@@ -311,6 +324,7 @@ export function FeedbackSettingsSection({
           >
             <form
               onSubmit={handleSubmit}
+              onPaste={handlePasteImage}
               className="flex max-w-3xl flex-col gap-5 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 sm:p-6"
             >
               <div className="grid gap-5 sm:grid-cols-2">
@@ -395,7 +409,8 @@ export function FeedbackSettingsSection({
                 />
                 <p className="text-xs font-normal leading-relaxed text-white/45">
                   JPEG, PNG ou WebP, até 2 MiB. A imagem será guardada com o
-                  feedback e apagada junto com ele após 180 dias.
+                  feedback e apagada junto com ele após 180 dias. Você também
+                  pode colar uma imagem aqui com Ctrl+V ou ⌘+V.
                 </p>
                 {attachment && attachmentPreview && (
                   <div className="flex items-center gap-3 rounded-lg border border-white/10 p-3">
