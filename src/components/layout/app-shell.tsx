@@ -542,14 +542,29 @@ export function AppShell() {
             ?.focus();
           break;
         case 'openSettings':
-          void navigate({ to: '/settings' });
+          if (pathname === '/settings') {
+            if (hasInAppHistory(router)) {
+              router.history.back();
+            } else {
+              void navigate({ to: '/', replace: true });
+            }
+          } else {
+            void navigate({ to: '/settings' });
+          }
           break;
       }
     };
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [navigate, pathname, platform, shortcutPreferences, shortcutsLoaded]);
+  }, [
+    navigate,
+    pathname,
+    platform,
+    router,
+    shortcutPreferences,
+    shortcutsLoaded,
+  ]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
