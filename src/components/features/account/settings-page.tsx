@@ -55,6 +55,16 @@ import {
 } from '@/lib/keyboard-shortcuts';
 import type { ShortcutCommandId } from '@/lib/keyboard-shortcuts';
 import {
+  createPlayerShortcutBinding,
+  DEFAULT_PLAYER_SHORTCUT_PREFERENCES,
+  findPlayerShortcutCollision,
+  formatPlayerShortcutBinding,
+  normalizePlayerShortcutPreferences,
+  PLAYER_SHORTCUT_COMMANDS,
+  PLAYER_SHORTCUT_PREFERENCE_KEY,
+} from '@/lib/player-keyboard-shortcuts';
+import type { PlayerShortcutCommandId } from '@/lib/player-keyboard-shortcuts';
+import {
   DEFAULT_SIDEBAR_ROUTE_ORDER,
   moveSidebarRoute,
   normalizeSidebarRouteOrder,
@@ -191,6 +201,14 @@ export function SettingsPage() {
     DEFAULT_SHORTCUT_PREFERENCES,
   );
   const {
+    value: storedPlayerShortcuts,
+    updateAndWait: updateStoredPlayerShortcutsAndWait,
+    loaded: playerShortcutsLoaded,
+  } = useLocalPreference<unknown>(
+    PLAYER_SHORTCUT_PREFERENCE_KEY,
+    DEFAULT_PLAYER_SHORTCUT_PREFERENCES,
+  );
+  const {
     value: storedSidebarRouteOrder,
     updateAndWait: updateStoredSidebarRouteOrderAndWait,
     loaded: sidebarRouteOrderLoaded,
@@ -218,6 +236,10 @@ export function SettingsPage() {
     () => normalizeShortcutPreferences(storedShortcuts),
     [storedShortcuts],
   );
+  const playerShortcutPreferences = useMemo(
+    () => normalizePlayerShortcutPreferences(storedPlayerShortcuts),
+    [storedPlayerShortcuts],
+  );
   const sidebarRouteOrder = useMemo(
     () => normalizeSidebarRouteOrder(storedSidebarRouteOrder),
     [storedSidebarRouteOrder],
@@ -226,7 +248,12 @@ export function SettingsPage() {
   const audioLanguage = normalizeAudioLanguagePreference(storedAudioLanguage);
   const [capturingShortcut, setCapturingShortcut] =
     useState<ShortcutCommandId | null>(null);
+  const [capturingPlayerShortcut, setCapturingPlayerShortcut] =
+    useState<PlayerShortcutCommandId | null>(null);
   const [shortcutFeedback, setShortcutFeedback] = useState<string | null>(null);
+  const [playerShortcutFeedback, setPlayerShortcutFeedback] = useState<
+    string | null
+  >(null);
   const [sidebarOrderFeedback, setSidebarOrderFeedback] = useState<
     string | null
   >(null);
@@ -421,6 +448,104 @@ export function SettingsPage() {
     );
     setCapturingShortcut(null);
     setShortcutFeedback(
+      saved ? 'Atalho desativado.' : 'Não foi possível salvar o atalho.',
+    );
+  };
+
+  const capturePlayerShortcut = async (
+    event: KeyboardEvent<HTMLButtonElement>,
+    commandId: PlayerShortcutCommandId,
+  ) => {
+    if (capturingPlayerShortcut !== commandId) return;
+    if (event.key === 'Tab' || event.key === 'Escape') {
+      if (event.key === 'Escape') event.preventDefault();
+      setCapturingPlayerShortcut(null);
+      setPlayerShortcutFeedback('Gravação do atalho cancelada.');
+      return;
+    }
+
+    event.preventDefault();
+    const binding = createPlayerShortcutBinding(event.nativeEvent);
+    if (!binding) {
+      setPlayerShortcutFeedback(
+        'Use uma tecla sem modificadores. Ctrl/⌘, Alt e Shift ficam reservados.',
+      );
+      return;
+    }
+    const collision = findPlayerShortcutCollision(
+      binding,
+      playerShortcutPreferences,
+      commandId,
+    );
+    if (collision) {
+      const conflictingCommand = PLAYER_SHORTCUT_COMMANDS.find(
+        ({ id }) => id === collision,
+      );
+      setPlayerShortcutFeedback(
+        `Essa tecla já está atribuída a ${conflictingCommand?.label ?? 'outra ação'}.`,
+      );
+      return;
+    }
+
+    try {
+      await updateStoredPlayerShortcutsAndWait({
+        ...playerShortcutPreferences,
+        [commandId]: binding,
+      });
+      setCapturingPlayerShortcut(null);
+      setPlayerShortcutFeedback('Atalho do player atualizado.');
+    } catch {
+      setCapturingPlayerShortcut(null);
+      setPlayerShortcutFeedback('Não foi possível salvar o atalho.');
+    }
+  };
+
+  const restorePlayerShortcut = async (commandId: PlayerShortcutCommandId) => {
+    const defaultBinding = DEFAULT_PLAYER_SHORTCUT_PREFERENCES[commandId];
+    const collision = findPlayerShortcutCollision(
+      defaultBinding,
+      playerShortcutPreferences,
+      commandId,
+    );
+    if (collision) {
+      const conflictingCommand = PLAYER_SHORTCUT_COMMANDS.find(
+        ({ id }) => id === collision,
+      );
+      setPlayerShortcutFeedback(
+        `Libere a tecla usada por ${conflictingCommand?.label ?? 'outra ação'} antes de restaurar este padrão.`,
+      );
+      return;
+    }
+    const saved = await runSettingsAction(
+      'Atalho padrão restaurado',
+      'A alteração foi salva neste dispositivo.',
+      'Não foi possível restaurar o atalho',
+      'O atalho atual foi mantido. Tente novamente.',
+      () =>
+        updateStoredPlayerShortcutsAndWait({
+          ...playerShortcutPreferences,
+          [commandId]: defaultBinding,
+        }),
+    );
+    setPlayerShortcutFeedback(
+      saved ? 'Atalho padrão restaurado.' : 'Não foi possível salvar o atalho.',
+    );
+  };
+
+  const disablePlayerShortcut = async (commandId: PlayerShortcutCommandId) => {
+    const saved = await runSettingsAction(
+      'Atalho desativado',
+      'A alteração foi salva neste dispositivo.',
+      'Não foi possível desativar o atalho',
+      'O atalho atual foi mantido. Tente novamente.',
+      () =>
+        updateStoredPlayerShortcutsAndWait({
+          ...playerShortcutPreferences,
+          [commandId]: null,
+        }),
+    );
+    setCapturingPlayerShortcut(null);
+    setPlayerShortcutFeedback(
       saved ? 'Atalho desativado.' : 'Não foi possível salvar o atalho.',
     );
   };
@@ -1744,8 +1869,8 @@ export function SettingsPage() {
               Atalhos
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-white/45">
-              Personalize os comandos do aplicativo. As alterações ficam neste
-              dispositivo e acompanham o backup local.
+              Personalize os atalhos do aplicativo e do player. As alterações
+              ficam neste dispositivo e acompanham o backup local.
             </p>
           </header>
 
@@ -1830,6 +1955,98 @@ export function SettingsPage() {
                 (platform === 'darwin'
                   ? 'Use ⌘ com outra tecla. Atalhos de edição e do sistema são reservados.'
                   : 'Use Ctrl com outra tecla. Atalhos de edição e do sistema são reservados.')}
+            </p>
+          </section>
+
+          <section className="mt-5 rounded-xl border border-white/[0.08] bg-[linear-gradient(135deg,rgba(255,255,255,0.035),rgba(255,255,255,0.012)_58%)] p-4 sm:p-6">
+            <header className="mb-4">
+              <h2 className="text-lg font-semibold text-white/90">
+                Atalhos do player
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-white/45">
+                Configure teclas para avançar, voltar e ajustar o volume. Elas
+                funcionam com o player aberto e não interceptam campos de texto.
+              </p>
+            </header>
+            <div className="space-y-3">
+              {PLAYER_SHORTCUT_COMMANDS.map(({ id, label, description }) => (
+                <div
+                  key={id}
+                  className="flex flex-col gap-3 rounded-lg border border-white/[0.07] bg-black/[0.12] p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-white/90">
+                      {label}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-white/45">
+                      {description}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!playerShortcutsLoaded}
+                      aria-label={
+                        capturingPlayerShortcut === id
+                          ? `Pressione uma tecla para ${label}`
+                          : `Alterar atalho do player para ${label}`
+                      }
+                      aria-pressed={capturingPlayerShortcut === id}
+                      onClick={() => {
+                        if (capturingPlayerShortcut === id) {
+                          setCapturingPlayerShortcut(null);
+                          setPlayerShortcutFeedback(
+                            'Gravação do atalho cancelada.',
+                          );
+                          return;
+                        }
+                        setCapturingPlayerShortcut(id);
+                        setPlayerShortcutFeedback(
+                          'Pressione uma tecla sem modificadores. Esc cancela a gravação.',
+                        );
+                      }}
+                      onKeyDown={(event) => capturePlayerShortcut(event, id)}
+                      onBlur={() => {
+                        if (capturingPlayerShortcut === id)
+                          setCapturingPlayerShortcut(null);
+                      }}
+                      className="min-h-10 min-w-32 rounded-md border border-white/[0.12] bg-white/[0.04] px-3 text-xs font-semibold text-white/85 transition hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                    >
+                      {capturingPlayerShortcut === id
+                        ? 'Pressione uma tecla…'
+                        : formatPlayerShortcutBinding(
+                            playerShortcutPreferences[id],
+                          )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!playerShortcutsLoaded}
+                      aria-label={`Restaurar atalho padrão do player para ${label}`}
+                      onClick={() => restorePlayerShortcut(id)}
+                      className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                    >
+                      Padrão
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!playerShortcutsLoaded}
+                      aria-label={`Desativar atalho do player para ${label}`}
+                      onClick={() => disablePlayerShortcut(id)}
+                      className="min-h-10 rounded-md border border-white/[0.08] px-3 text-xs font-medium text-white/55 transition hover:bg-white/[0.05] hover:text-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#49d77a] disabled:cursor-wait disabled:opacity-50"
+                    >
+                      Desativar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p
+              className="mt-4 min-h-5 text-xs leading-relaxed text-white/45"
+              role="status"
+              aria-live="polite"
+            >
+              {playerShortcutFeedback ??
+                'Use uma tecla sem modificadores. O player ignora atalhos quando um campo de texto está em foco.'}
             </p>
           </section>
         </section>

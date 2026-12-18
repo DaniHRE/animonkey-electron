@@ -39,6 +39,12 @@ import {
   findPreferredAudioTrackIndex,
   normalizeAudioLanguagePreference,
 } from '@/lib/audio-language-preference';
+import {
+  DEFAULT_PLAYER_SHORTCUT_PREFERENCES,
+  normalizePlayerShortcutPreferences,
+  PLAYER_SHORTCUT_PREFERENCE_KEY,
+  toVidstackPlayerKeyShortcuts,
+} from '@/lib/player-keyboard-shortcuts';
 import '@vidstack/react/player/styles/default/theme.css';
 import '@vidstack/react/player/styles/default/layouts/video.css';
 import './vidstack-video-player.css';
@@ -172,6 +178,18 @@ export function VidstackVideoPlayer({
       DEFAULT_AUDIO_LANGUAGE,
     );
   const audioLanguage = normalizeAudioLanguagePreference(savedAudioLanguage);
+  const { value: savedPlayerShortcuts } = useLocalPreference<unknown>(
+    PLAYER_SHORTCUT_PREFERENCE_KEY,
+    DEFAULT_PLAYER_SHORTCUT_PREFERENCES,
+  );
+  const playerShortcutPreferences = useMemo(
+    () => normalizePlayerShortcutPreferences(savedPlayerShortcuts),
+    [savedPlayerShortcuts],
+  );
+  const playerKeyShortcuts = useMemo(
+    () => toVidstackPlayerKeyShortcuts(playerShortcutPreferences),
+    [playerShortcutPreferences],
+  );
   const volumePreferenceReady = useRef(false);
   const sourceKey =
     sourceId ??
@@ -464,6 +482,7 @@ export function VidstackVideoPlayer({
           volume={playerVolume}
           src={{ src: activeSource, type: sourceType }}
           keyTarget="document"
+          keyShortcuts={playerKeyShortcuts}
           playsInline
           preload="none"
           onProviderChange={handleProviderChange}
