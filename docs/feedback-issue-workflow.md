@@ -23,7 +23,7 @@ are included in the body, and the corresponding feedback type and product-area
 labels are applied using the mapping below. Each issue also receives the
 `Automated` label and identifies the feedback automation in its context.
 
-Feedback may include one private JPEG, PNG, or WebP image up to 512 KiB. Codex
+Feedback may include one private JPEG, PNG, or WebP image up to 2 MiB. Codex
 must inspect it before asking whether it may be shared with repository
 collaborators. If it contains identifying or sensitive details, Codex prepares
 a separate sanitized attachment copy and previews that exact copy for approval;
