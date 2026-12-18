@@ -23,15 +23,20 @@ export function findPreferredAudioTrackIndex(
   tracks: readonly { language: string }[],
   preference: AudioLanguagePreference,
 ): number {
-  if (preference === DEFAULT_AUDIO_LANGUAGE) return -1;
-  const wanted = preference.toLowerCase();
+  const wanted = preference === DEFAULT_AUDIO_LANGUAGE ? 'pt-BR' : preference;
+  const normalizedWanted = wanted.toLowerCase();
   const exactMatch = tracks.findIndex(
-    (track) => track.language.toLowerCase() === wanted,
+    (track) =>
+      track.language.trim().replaceAll('_', '-').toLowerCase() ===
+      normalizedWanted,
   );
   if (exactMatch >= 0) return exactMatch;
+  if (preference === DEFAULT_AUDIO_LANGUAGE) return -1;
 
-  const baseLanguage = wanted.split('-')[0];
+  const baseLanguage = normalizedWanted.split('-')[0];
   return tracks.findIndex(
-    (track) => track.language.toLowerCase().split('-')[0] === baseLanguage,
+    (track) =>
+      track.language.trim().replaceAll('_', '-').toLowerCase().split('-')[0] ===
+      baseLanguage,
   );
 }

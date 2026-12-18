@@ -24,8 +24,8 @@ import { createASSRenderer } from '@/lib/player/ass-renderer';
 import { resolvePlaybackSource } from '@/lib/player-source-resolver';
 import {
   filterSubtitles,
+  getPreferredSubtitle,
   getSubtitleLabel,
-  normalizeSubtitleLanguage,
 } from '@/lib/subtitle';
 import { useLocalPreference } from '@/hooks/use-local-preference';
 import {
@@ -212,7 +212,10 @@ export function VidstackVideoPlayer({
   const seekPending = useRef(false);
   const playbackRequested = useRef(false);
   const sourcesRef = useRef(sources);
-  const audioPreferenceAttempt = useRef<string | null>(null);
+  const audioPreferenceAttempt = useRef<{
+    key: string;
+    count: number;
+  } | null>(null);
 
   const activeSource =
     resolvedSource.kind === 'media' ? resolvedSource.url : '';
@@ -225,9 +228,7 @@ export function VidstackVideoPlayer({
     const format = getSubtitleFormat(track);
     return format === 'ass' || format === 'ssa';
   });
-  const defaultSubtitle = subtitles.find(
-    (track) => normalizeSubtitleLanguage(track.lang ?? '') === 'pt-BR',
-  );
+  const defaultSubtitle = getPreferredSubtitle(subtitles);
   const intro = sources?.intro;
   const outro = sources?.outro;
 
@@ -339,29 +340,51 @@ export function VidstackVideoPlayer({
     [playerVolume, updateVolumePreference, volumePreferenceLoaded],
   );
 
-  const applyPreferredAudioTrack = useCallback(() => {
-    const player = playerRef.current;
-    const attemptKey = `${playbackKey}:${audioLanguage}`;
-    if (
-      !player ||
-      !audioLanguagePreferenceLoaded ||
-      audioLanguage === DEFAULT_AUDIO_LANGUAGE ||
-      audioPreferenceAttempt.current === attemptKey ||
-      player.audioTracks.length === 0
-    )
-      return;
+  const applyPreferredAudioTrack = useCallback(
+    (retry = false) => {
+      const player = playerRef.current;
+      const audioTracks = player
+        ? Array.from(player.audioTracks, (track) => ({
+            language: track?.language ?? '',
+          }))
+        : [];
+      const trackSetKey = audioTracks
+        .map((track) =>
+          track.language.trim().replaceAll('_', '-').toLowerCase(),
+        )
+        .join(',');
+      const attemptKey = `${playbackKey}:${audioLanguage}:${trackSetKey}`;
+      if (
+        !player ||
+        !audioLanguagePreferenceLoaded ||
+        (audioPreferenceAttempt.current?.key === attemptKey &&
+          (!retry || audioPreferenceAttempt.current.count >= 2)) ||
+        audioTracks.length === 0
+      )
+        return;
 
-    audioPreferenceAttempt.current = attemptKey;
-    const trackIndex = findPreferredAudioTrackIndex(
-      Array.from(player.audioTracks, (track) => ({
-        language: track?.language ?? '',
-      })),
-      audioLanguage,
-    );
-    const preferredTrack = player.audioTracks[trackIndex];
-    if (trackIndex < 0 || !preferredTrack || preferredTrack.selected) return;
-    player.remoteControl.changeAudioTrack(trackIndex);
-  }, [audioLanguage, audioLanguagePreferenceLoaded, playbackKey]);
+      const trackIndex = findPreferredAudioTrackIndex(
+        audioTracks,
+        audioLanguage,
+      );
+      const preferredTrack = player.audioTracks[trackIndex];
+      if (trackIndex < 0 || !preferredTrack) return;
+      if (preferredTrack.selected) {
+        audioPreferenceAttempt.current = { key: attemptKey, count: 2 };
+        return;
+      }
+
+      player.remoteControl.changeAudioTrack(trackIndex);
+      audioPreferenceAttempt.current = {
+        key: attemptKey,
+        count:
+          audioPreferenceAttempt.current?.key === attemptKey
+            ? audioPreferenceAttempt.current.count + 1
+            : 1,
+      };
+    },
+    [audioLanguage, audioLanguagePreferenceLoaded, playbackKey],
+  );
 
   useEffect(() => {
     applyPreferredAudioTrack();
@@ -443,12 +466,13 @@ export function VidstackVideoPlayer({
           playsInline
           preload="none"
           onProviderChange={handleProviderChange}
-          onAudioTracksChange={applyPreferredAudioTrack}
+          onAudioTracksChange={() => applyPreferredAudioTrack()}
           onVolumeChange={handleVolumeChange}
           onPlay={() => {
             playbackRequested.current = true;
           }}
           onCanPlay={() => {
+            applyPreferredAudioTrack(true);
             setPlaybackLoading(false);
             markHealthy();
           }}
@@ -489,7 +513,7 @@ export function VidstackVideoPlayer({
                 src={createMediaProxyUrl(subtitle.url, sources!)}
                 type={getSubtitleFormat(subtitle)}
                 kind="captions"
-                label={`${getSubtitleLabel(subtitle.lang ?? '')} · ${getSubtitleFormat(subtitle).toUpperCase()}`}
+                label={`${subtitle.label?.trim() || getSubtitleLabel(subtitle.lang ?? '')} · ${getSubtitleFormat(subtitle).toUpperCase()}`}
                 lang={subtitle.lang?.toLowerCase() ?? 'und'}
                 default={subtitle.url === defaultSubtitle?.url}
               />

@@ -33,3 +33,14 @@ test('keeps provider selection when no matching track is available', () => {
   );
   assert.equal(findPreferredAudioTrackIndex([{ language: 'ja' }], 'auto'), -1);
 });
+
+test('automatic audio preference selects Brazilian Portuguese when available', () => {
+  const tracks = [
+    { language: 'ja-JP' },
+    { language: 'pt_BR' },
+    { language: 'en' },
+  ];
+
+  assert.equal(findPreferredAudioTrackIndex(tracks, 'auto'), 1);
+  assert.equal(findPreferredAudioTrackIndex([{ language: 'pt' }], 'auto'), -1);
+});

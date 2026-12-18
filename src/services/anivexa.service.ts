@@ -415,10 +415,16 @@ function mapTracks(
       languageValues.find((item) => normalizeSubtitleLanguage(item)) ??
       languageValues[0];
     const format = getSubtitleFormat(url);
+    const label =
+      (typeof track.label === 'string' && track.label.trim()) ||
+      (typeof track.title === 'string' && track.title.trim()) ||
+      undefined;
     tracks.set(url, {
       kind: 'captions',
       url,
       lang,
+      ...(label ? { label } : {}),
+      ...(typeof track.default === 'boolean' ? { default: track.default } : {}),
       ...(format ? { format } : {}),
     });
   }
