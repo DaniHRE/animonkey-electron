@@ -44,26 +44,43 @@ export function getSubtitleFormat(url: string): 'ass' | 'ssa' | null {
   }
 }
 
-function isAssSubtitle(subtitle: EpisodeSubtitle): boolean {
-  return (
-    subtitle.format === 'ass' ||
-    subtitle.format === 'ssa' ||
-    getSubtitleFormat(subtitle.url) !== null
-  );
-}
-
 export function filterSubtitles(
   subtitles: EpisodeSubtitle[],
 ): EpisodeSubtitle[] {
-  const selected = new Map<SupportedSubtitleLanguage, EpisodeSubtitle>();
+  const seenUrls = new Set<string>();
+  const available: EpisodeSubtitle[] = [];
   for (const subtitle of subtitles) {
-    if (subtitle.kind !== 'captions' || !subtitle.lang) continue;
+    if (
+      subtitle.kind !== 'captions' ||
+      !subtitle.lang ||
+      seenUrls.has(subtitle.url)
+    )
+      continue;
     const language = normalizeSubtitleLanguage(subtitle.lang);
     if (!language) continue;
-
-    const current = selected.get(language);
-    if (!current || (!isAssSubtitle(current) && isAssSubtitle(subtitle)))
-      selected.set(language, subtitle);
+    seenUrls.add(subtitle.url);
+    available.push(subtitle);
   }
-  return [...selected.values()];
+  return available;
+}
+
+export function getPreferredSubtitle(
+  subtitles: EpisodeSubtitle[],
+  preferredLanguage: SupportedSubtitleLanguage = 'pt-BR',
+): EpisodeSubtitle | undefined {
+  const languageTracks = subtitles.filter(
+    (subtitle) =>
+      subtitle.kind === 'captions' &&
+      normalizeSubtitleLanguage(subtitle.lang ?? '') === preferredLanguage,
+  );
+  const fullTracks = languageTracks.filter(
+    (subtitle) => !/\bforced\b|\bsd[h]?\b/i.test(subtitle.label ?? ''),
+  );
+
+  return (
+    fullTracks.find((subtitle) => subtitle.default) ??
+    fullTracks[0] ??
+    languageTracks.find((subtitle) => subtitle.default) ??
+    languageTracks[0]
+  );
 }
