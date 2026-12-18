@@ -19,7 +19,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, FormEvent, KeyboardEvent } from 'react';
+import type {
+  CSSProperties,
+  DragEvent as ReactDragEvent,
+  FormEvent,
+  KeyboardEvent,
+} from 'react';
 import {
   Link,
   Outlet,
@@ -54,9 +59,12 @@ import {
 } from '@/lib/keyboard-shortcuts';
 import {
   DEFAULT_SIDEBAR_ROUTE_ORDER,
+  reorderSidebarRoute as reorderSidebarRouteOrder,
+  SIDEBAR_PRIMARY_ROUTE_IDS,
   normalizeSidebarRouteOrder,
   SIDEBAR_ORDER_PREFERENCE_KEY,
 } from '@/lib/sidebar-route-order';
+import type { SidebarRouteId } from '@/lib/sidebar-route-order';
 import { animeQueries } from '@/services/anime-queries';
 import { notifyActionFeedback } from '@/lib/action-feedback';
 import './app-shell.css';
@@ -248,6 +256,15 @@ export function AppShell() {
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [draggedSidebarRoute, setDraggedSidebarRoute] = useState<{
+    group: 'primary' | 'more';
+    id: SidebarRouteId;
+  } | null>(null);
+  const [sidebarDropTarget, setSidebarDropTarget] = useState<{
+    group: 'primary' | 'more';
+    id: SidebarRouteId;
+  } | null>(null);
+  const [sidebarOrderAnnouncement, setSidebarOrderAnnouncement] = useState('');
   const { enabled: showContinueWatching } =
     useContinueWatchingVisibilityPreference();
   useAiringNotificationMonitor();
@@ -257,11 +274,14 @@ export function AppShell() {
       SHORTCUT_PREFERENCE_KEY,
       DEFAULT_SHORTCUT_PREFERENCES,
     );
-  const { value: storedSidebarRouteOrder, loaded: sidebarRouteOrderLoaded } =
-    useLocalPreference<unknown>(
-      SIDEBAR_ORDER_PREFERENCE_KEY,
-      DEFAULT_SIDEBAR_ROUTE_ORDER,
-    );
+  const {
+    value: storedSidebarRouteOrder,
+    loaded: sidebarRouteOrderLoaded,
+    updateAndWait: updateSidebarRouteOrderAndWait,
+  } = useLocalPreference<unknown>(
+    SIDEBAR_ORDER_PREFERENCE_KEY,
+    DEFAULT_SIDEBAR_ROUTE_ORDER,
+  );
   const shortcutPreferences = useMemo(
     () => normalizeShortcutPreferences(storedShortcuts),
     [storedShortcuts],
@@ -609,6 +629,111 @@ export function AppShell() {
     if (canGoForward) router.history.forward();
   }
 
+  const reorderSidebarRoute = async (
+    group: 'primary' | 'more',
+    sourceId: SidebarRouteId,
+    targetId: SidebarRouteId,
+  ) => {
+    if (!sidebarRouteOrderLoaded || sourceId === targetId) return;
+    const currentOrder = sidebarRouteOrder[group];
+    const nextGroupOrder = reorderSidebarRouteOrder(
+      currentOrder,
+      sourceId,
+      targetId,
+    );
+    if (!nextGroupOrder) return;
+    try {
+      await updateSidebarRouteOrderAndWait({
+        ...sidebarRouteOrder,
+        [group]: nextGroupOrder,
+      });
+      const routeLabel = [...primaryNavItems, ...moreItems].find(
+        (item) => item.id === sourceId,
+      )?.label;
+      setSidebarOrderAnnouncement(
+        `${routeLabel ?? sourceId} movido para a posição ${nextGroupOrder.indexOf(sourceId) + 1}.`,
+      );
+    } catch {
+      setSidebarOrderAnnouncement('Não foi possível salvar a nova ordem.');
+      notifyActionFeedback({
+        tone: 'error',
+        title: 'Não foi possível reorganizar a navegação',
+        message: 'A ordem anterior foi mantida. Tente novamente.',
+      });
+    }
+  };
+
+  const handleSidebarItemKeyDown = (
+    event: KeyboardEvent<HTMLAnchorElement>,
+    group: 'primary' | 'more',
+    routeId: SidebarRouteId,
+  ) => {
+    if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const currentOrder = sidebarRouteOrder[group];
+    const currentIndex = currentOrder.indexOf(routeId);
+    const targetIndex = currentIndex + (event.key === 'ArrowUp' ? -1 : 1);
+    const targetId = currentOrder[targetIndex];
+    if (targetId) void reorderSidebarRoute(group, routeId, targetId);
+  };
+
+  const handleSidebarItemDragStart = (
+    event: ReactDragEvent<HTMLAnchorElement>,
+    group: 'primary' | 'more',
+    routeId: SidebarRouteId,
+  ) => {
+    if (!sidebarRouteOrderLoaded) {
+      event.preventDefault();
+      return;
+    }
+    setDraggedSidebarRoute({ group, id: routeId });
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(
+      'application/x-animonkey-sidebar-route',
+      routeId,
+    );
+  };
+
+  const handleSidebarItemDragOver = (
+    event: ReactDragEvent<HTMLAnchorElement>,
+    group: 'primary' | 'more',
+    routeId: SidebarRouteId,
+  ) => {
+    if (
+      !draggedSidebarRoute ||
+      draggedSidebarRoute.group !== group ||
+      draggedSidebarRoute.id === routeId
+    )
+      return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (
+      sidebarDropTarget?.group !== group ||
+      sidebarDropTarget.id !== routeId
+    ) {
+      setSidebarDropTarget({ group, id: routeId });
+    }
+  };
+
+  const handleSidebarItemDrop = (
+    event: ReactDragEvent<HTMLAnchorElement>,
+    group: 'primary' | 'more',
+    routeId: SidebarRouteId,
+  ) => {
+    if (!draggedSidebarRoute) return;
+    event.preventDefault();
+    if (draggedSidebarRoute.group === group) {
+      void reorderSidebarRoute(group, draggedSidebarRoute.id, routeId);
+    }
+    setDraggedSidebarRoute(null);
+    setSidebarDropTarget(null);
+  };
+
+  const clearSidebarDrag = () => {
+    setDraggedSidebarRoute(null);
+    setSidebarDropTarget(null);
+  };
+
   return (
     <div
       ref={shellRef}
@@ -625,24 +750,76 @@ export function AppShell() {
         data-visible={sidebarVisible}
         className="app-sidebar fixed bottom-0 left-0 z-30"
       >
+        <span id="sidebar-reorder-help" className="sr-only">
+          Arraste para reorganizar ou use Alt mais as setas para cima e para
+          baixo.
+        </span>
+        <span className="sr-only" role="status" aria-live="polite">
+          {sidebarOrderAnnouncement}
+        </span>
         <div className="app-sidebar__nav-stack">
           <nav
             className="app-sidebar__main-nav"
             aria-label="Navegação principal"
           >
-            {navItems.map(({ id, label, path, icon: Icon, end }) => (
-              <SidebarTooltip key={id} label={label}>
-                <Link
-                  to={path}
-                  activeOptions={{ exact: end }}
-                  data-sidebar-link="true"
-                  aria-label={label}
-                  className={`app-sidebar__nav-link ${pathname === path || (!end && pathname.startsWith(`${path}/`)) ? 'is-active' : ''}`}
-                >
-                  <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
-                </Link>
-              </SidebarTooltip>
-            ))}
+            {navItems.map(({ id, label, path, icon: Icon, end }) => {
+              const routeId = SIDEBAR_PRIMARY_ROUTE_IDS.find(
+                (route) => route === id,
+              );
+              const isDragging = draggedSidebarRoute?.id === routeId;
+              const isDropTarget =
+                sidebarDropTarget?.group === 'primary' &&
+                sidebarDropTarget.id === routeId;
+              return (
+                <SidebarTooltip key={id} label={label}>
+                  <Link
+                    to={path}
+                    activeOptions={{ exact: end }}
+                    data-sidebar-link="true"
+                    aria-label={label}
+                    aria-describedby={
+                      routeId ? 'sidebar-reorder-help' : undefined
+                    }
+                    aria-keyshortcuts={
+                      routeId ? 'Alt+ArrowUp Alt+ArrowDown' : undefined
+                    }
+                    draggable={Boolean(routeId)}
+                    onDragStart={
+                      routeId
+                        ? (event) =>
+                            handleSidebarItemDragStart(
+                              event,
+                              'primary',
+                              routeId,
+                            )
+                        : undefined
+                    }
+                    onDragOver={
+                      routeId
+                        ? (event) =>
+                            handleSidebarItemDragOver(event, 'primary', routeId)
+                        : undefined
+                    }
+                    onDrop={
+                      routeId
+                        ? (event) =>
+                            handleSidebarItemDrop(event, 'primary', routeId)
+                        : undefined
+                    }
+                    onDragEnd={routeId ? clearSidebarDrag : undefined}
+                    onKeyDown={
+                      routeId
+                        ? (event) =>
+                            handleSidebarItemKeyDown(event, 'primary', routeId)
+                        : undefined
+                    }
+                    className={`app-sidebar__nav-link ${pathname === path || (!end && pathname.startsWith(`${path}/`)) ? 'is-active' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
+                  >
+                    <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+                  </Link>
+                </SidebarTooltip>
+              );
+            })}
           </nav>
 
           <SidebarTooltip
@@ -679,19 +856,42 @@ export function AppShell() {
           >
             <div className="app-sidebar__more-list-inner">
               {orderedMoreItems.map(
-                ({ id, label, icon: Icon, path }, index) => (
-                  <SidebarTooltip key={id} label={label}>
-                    <Link
-                      to={path}
-                      data-sidebar-link="true"
-                      aria-label={label}
-                      style={{ '--sidebar-index': index } as CSSProperties}
-                      className={`app-sidebar__nav-link app-sidebar__more-link ${pathname === path || pathname.startsWith(`${path}/`) ? 'is-active' : ''}`}
-                    >
-                      <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
-                    </Link>
-                  </SidebarTooltip>
-                ),
+                ({ id, label, icon: Icon, path }, index) => {
+                  const routeId = id as SidebarRouteId;
+                  const isDragging = draggedSidebarRoute?.id === routeId;
+                  const isDropTarget =
+                    sidebarDropTarget?.group === 'more' &&
+                    sidebarDropTarget.id === routeId;
+                  return (
+                    <SidebarTooltip key={id} label={label}>
+                      <Link
+                        to={path}
+                        data-sidebar-link="true"
+                        aria-label={label}
+                        aria-describedby="sidebar-reorder-help"
+                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                        draggable
+                        onDragStart={(event) =>
+                          handleSidebarItemDragStart(event, 'more', routeId)
+                        }
+                        onDragOver={(event) =>
+                          handleSidebarItemDragOver(event, 'more', routeId)
+                        }
+                        onDrop={(event) =>
+                          handleSidebarItemDrop(event, 'more', routeId)
+                        }
+                        onDragEnd={clearSidebarDrag}
+                        onKeyDown={(event) =>
+                          handleSidebarItemKeyDown(event, 'more', routeId)
+                        }
+                        style={{ '--sidebar-index': index } as CSSProperties}
+                        className={`app-sidebar__nav-link app-sidebar__more-link ${pathname === path || pathname.startsWith(`${path}/`) ? 'is-active' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
+                      >
+                        <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+                      </Link>
+                    </SidebarTooltip>
+                  );
+                },
               )}
             </div>
           </nav>
