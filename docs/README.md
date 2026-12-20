@@ -4,6 +4,7 @@ This page is the index for current project guidance and historical records.
 
 ## Release records
 
+- [v1.4.3 HOTFIX candidate](releases/1.4.3-candidate.md) — AniZone ONA/TV catalog matching, AniHQ request identity, and runtime validation.
 - [Published v1.4.1 release record](releases/1.4.1-candidate.md) — feedback history and attachments, playback preference, updated Anivexa runtime, and validation record.
 - [Published v1.4.0 release record](releases/1.4.0-candidate.md) — progressive episode and server discovery, initial aggregation status, and validation record.
 - [Published v1.3.3 release record](releases/1.3.3-candidate.md) — notification filter layout, package review, and deferred Anivexa/Supabase follow-up.

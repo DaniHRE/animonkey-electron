@@ -1,4 +1,33 @@
 {
+  "1.4.3": {
+    "eyebrow": "HOTFIX 1.4.3",
+    "title": "Mais fontes compatíveis para assistir.",
+    "summary": "O runtime Anivexa atualizado melhora a localização de títulos no AniZone e a descoberta de fontes no AniHQ.",
+    "highlights": [
+      {
+        "icon": "play",
+        "title": "AniZone encontra mais títulos compatíveis",
+        "description": "Títulos ONA do AniList podem corresponder a entradas TV do AniZone quando os demais critérios de identidade e cobertura são atendidos."
+      },
+      {
+        "icon": "discover",
+        "title": "Descoberta do AniHQ atualizada",
+        "description": "O runtime usa a identificação de navegador validada para melhorar o acesso às respostas do provider."
+      }
+    ],
+    "githubRelease": {
+      "summary": "Animonkey 1.4.3 is a hotfix that updates the embedded Anivexa runtime to improve AniZone catalog matching and AniHQ source discovery.",
+      "sections": [
+        {
+          "title": "Provider runtime",
+          "details": [
+            "Allow AniZone catalog matching between AniList ONA titles and AniZone TV entries while preserving title identity, year, episode coverage, and confidence checks.",
+            "Update AniHQ's browser User-Agent after live validation found that its previous Chrome 157 value received HTTP 403 responses and Chrome 159 succeeded."
+          ]
+        }
+      ]
+    }
+  },
   "1.4.2": {
     "eyebrow": "ATUALIZAÇÃO 1.4.2",
     "title": "Mais controle no player e melhorias nos feedbacks.",
