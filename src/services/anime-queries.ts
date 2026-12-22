@@ -94,6 +94,32 @@ function cachedEpisodeList(data: unknown): data is CachedEpisodeList {
   );
 }
 
+function hasProviderEpisodeMappings(episodes: AnimeEpisode[]): boolean {
+  return episodes.every((episode) => {
+    const mappings = episode.providerEpisodeIds;
+    return (
+      Boolean(mappings) &&
+      typeof mappings === 'object' &&
+      !Array.isArray(mappings) &&
+      Object.keys(mappings).length > 0
+    );
+  });
+}
+
+function cachedEpisodeForRequest(
+  client: QueryClient,
+  episodeId: string,
+): AnimeEpisode | undefined {
+  const match = episodeId.match(/^(\d+):(sub|dub):(\d+)$/);
+  if (!match) return undefined;
+  const cached = client.getQueryData<CachedEpisodeList>(
+    animeQueryKeys.episodes(match[1]),
+  );
+  if (!cachedEpisodeList(cached)) return undefined;
+  const number = Number(match[3]);
+  return cached.episodes.find((episode) => episode.number === number);
+}
+
 function dateKey(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -378,11 +404,15 @@ export const animeQueries = {
         }
 
         const isInvalidated = client.getQueryState(queryKey)?.isInvalidated;
-        if (cached?.isFresh && !isInvalidated) {
+        if (
+          cached?.isFresh &&
+          !isInvalidated &&
+          hasProviderEpisodeMappings(cached.value)
+        ) {
           return { episodes: cached.value, expiresAt: cached.expiresAt };
         }
 
-        if (cached && !cached.isFresh && !isInvalidated) {
+        if (cached && !isInvalidated) {
           client.setQueryData(queryKey, {
             episodes: cached.value,
             expiresAt: cached.expiresAt,
@@ -431,12 +461,21 @@ export const animeQueries = {
           completedProviders: 0,
           totalProviders: 0,
           elapsedMs: 0,
+          failedProviders: [],
         });
-        return AnivexaCatalog.servers(episodeId, signal, (progress) => {
-          if (!signal.aborted) {
-            client.setQueryData<EpisodeServersProgress>(progressKey, progress);
-          }
-        });
+        return AnivexaCatalog.servers(
+          episodeId,
+          signal,
+          (progress) => {
+            if (!signal.aborted) {
+              client.setQueryData<EpisodeServersProgress>(
+                progressKey,
+                progress,
+              );
+            }
+          },
+          cachedEpisodeForRequest(client, episodeId),
+        );
       },
     });
   },
@@ -445,8 +484,13 @@ export const animeQueries = {
       queryKey: animeQueryKeys.sources(episodeId, serverId),
       staleTime: 10 * 1000,
       gcTime: 30 * 1000,
-      queryFn: ({ signal }) =>
-        AnivexaCatalog.sources(episodeId, serverId, signal),
+      queryFn: ({ signal, client }) =>
+        AnivexaCatalog.sources(
+          episodeId,
+          serverId,
+          signal,
+          cachedEpisodeForRequest(client, episodeId),
+        ),
     });
   },
 };

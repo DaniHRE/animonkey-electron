@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Captions, Check } from 'lucide-react';
 import type { EpisodeServer } from '@/types/player';
+import { providerLabel } from './provider-label';
 
 interface Props {
   servers: EpisodeServer[];
@@ -15,36 +16,6 @@ function languagePriority(server: EpisodeServer): number {
   if (server.subtitlePresentation === 'embedded') return 1;
   if (server.subtitleLanguages.includes('en')) return 2;
   return 3;
-}
-
-function providerLabel(provider: string): string {
-  const labels: Record<string, string> = {
-    anihq: 'AniHQ',
-    reiname: 'Reanime',
-    anikoto: 'AniKoto',
-    animegg: 'AnimeGG',
-    anineko: 'AniNeko',
-    anibdapp: 'AniBD App',
-    '2dhive': '2DHive',
-    anibd: 'AniBD',
-    aniwaves: 'AniWaves',
-    senshi: 'Senshi',
-    anizone: 'AniZone',
-    animeonsen: 'AnimeOnsen',
-    animedunya: 'Animedunia',
-    kaa: 'KAA',
-    animenosub: 'AnimeNoSub',
-    pahenime: 'Pahenime',
-    anipm: 'Ani.pm',
-    mmani: 'MMani',
-    mkissa: 'MKissa',
-  };
-  const knownLabel = labels[provider.toLowerCase()];
-  if (knownLabel) return knownLabel;
-  return provider
-    .replaceAll('_', ' ')
-    .replaceAll('-', ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function ServerSelector({

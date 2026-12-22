@@ -28,6 +28,7 @@ import {
 } from 'motion/react';
 import { VideoPlayer } from '@/components/features/player/video-player';
 import { ServerSelector } from '@/components/features/player/server-selector';
+import { providerLabel } from '@/components/features/player/provider-label';
 import { WatchRelatedList } from '@/components/features/player/watch-related-list';
 import type { EpisodeViewMode } from '@/components/features/anime/episode-list-controls';
 import { PlayerErrorBoundary } from '@/components/features/player/player-error-boundary';
@@ -65,6 +66,7 @@ const GENRE_LABELS: Record<string, string> = {
   'Mahou Shoujo': 'Garotas mágicas',
 };
 const PLAYER_EPISODE_PAGE_SIZE = 50;
+const SLOW_PROVIDER_DISCOVERY_MS = 10_000;
 const watchRoute = getRouteApi('/watch/$id');
 type EpisodeAudioFilter = 'all' | 'sub' | 'dub';
 const ANIME_STATUS_LABELS: Record<string, string> = {
@@ -248,6 +250,8 @@ function WatchPageContent() {
     page: number;
   } | null>(null);
   const activeEpisodeRef = useRef<HTMLButtonElement | null>(null);
+  const serverDiscoveryStartedAt = useRef<number | null>(null);
+  const [serverDiscoveryElapsedMs, setServerDiscoveryElapsedMs] = useState(0);
   const selection = usePlaybackSessionStore((state) => state.selection);
   const selectServer = usePlaybackSessionStore((state) => state.selectServer);
   const clearSelection = usePlaybackSessionStore(
@@ -289,6 +293,8 @@ function WatchPageContent() {
     ...animeQueries.servers(currentEpisodeId),
     enabled: Boolean(currentEpisodeId),
   });
+  const loadingServerDiscovery =
+    Boolean(currentEpisodeId) && serversQuery.isFetching;
   const serverProgressQuery = useQuery({
     queryKey: animeQueryKeys.serverProgress(currentEpisodeId),
     queryFn: async () => ({
@@ -296,10 +302,30 @@ function WatchPageContent() {
       completedProviders: 0,
       totalProviders: 0,
       elapsedMs: 0,
+      failedProviders: [],
     }),
     enabled: false,
     gcTime: 5 * 60 * 1000,
   });
+  useEffect(() => {
+    if (!loadingServerDiscovery) {
+      if (serverDiscoveryStartedAt.current !== null) {
+        setServerDiscoveryElapsedMs(
+          Date.now() - serverDiscoveryStartedAt.current,
+        );
+        serverDiscoveryStartedAt.current = null;
+      }
+      return;
+    }
+
+    const startedAt = Date.now();
+    serverDiscoveryStartedAt.current = startedAt;
+    setServerDiscoveryElapsedMs(0);
+    const timer = window.setInterval(() => {
+      setServerDiscoveryElapsedMs(Date.now() - startedAt);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [currentEpisodeId, loadingServerDiscovery]);
   const servers = useMemo(
     () => serversQuery.data ?? serverProgressQuery.data?.servers ?? [],
     [serverProgressQuery.data?.servers, serversQuery.data],
@@ -463,8 +489,6 @@ function WatchPageContent() {
     (episode) => episode.isDubbed,
   ).length;
   const loadingEpisodes = episodesQuery.isPending;
-  const loadingServerDiscovery =
-    Boolean(currentEpisodeId) && serversQuery.isFetching;
   const loadingServers = loadingServerDiscovery && servers.length === 0;
   const loadingSources = Boolean(activeServerId) && sourcesQuery.isPending;
   const pageStart = episodePage * PLAYER_EPISODE_PAGE_SIZE + 1;
@@ -515,6 +539,22 @@ function WatchPageContent() {
   }
   const preferredAudio: 'sub' | 'dub' =
     episodeAudioFilter === 'all' ? currentEpisodeAudio : episodeAudioFilter;
+  const serverProgress = serverProgressQuery.data;
+  const discoveryElapsedMs = Math.max(
+    serverDiscoveryElapsedMs,
+    serverProgress?.elapsedMs ?? 0,
+  );
+  const providerDiscoveryIsSlow =
+    discoveryElapsedMs >= SLOW_PROVIDER_DISCOVERY_MS;
+  const openProviderFeedback = () => {
+    void navigate({ to: '/settings' }).then(() => {
+      window.dispatchEvent(
+        new CustomEvent('animonkey:settings-section-requested', {
+          detail: 'feedback',
+        }),
+      );
+    });
+  };
   return (
     <div
       className={`watch-page ${theater ? 'is-theater' : ''}`}
@@ -819,22 +859,41 @@ function WatchPageContent() {
             {loadingServerDiscovery && (
               <div className="watch-server-progress" role="status">
                 <span>
-                  {serverProgressQuery.data?.totalProviders
-                    ? `Buscando servidores… ${serverProgressQuery.data.completedProviders}/${serverProgressQuery.data.totalProviders} · ${serverProgressQuery.data.elapsedMs} ms`
+                  {serverProgress?.totalProviders
+                    ? `Buscando servidores… ${serverProgress.completedProviders}/${serverProgress.totalProviders} · ${Math.ceil(discoveryElapsedMs / 1000)} s`
                     : 'Preparando a busca de servidores…'}
                 </span>
+                {serverProgress?.failedProviders.length ? (
+                  <span>
+                    Não carregaram:{' '}
+                    {serverProgress.failedProviders
+                      .map(providerLabel)
+                      .join(', ')}
+                  </span>
+                ) : null}
                 <span className="watch-loading-meter" aria-hidden="true">
                   <span
-                    className={`watch-loading-meter__fill${serverProgressQuery.data?.totalProviders ? '' : ' is-indeterminate'}`}
+                    className={`watch-loading-meter__fill${serverProgress?.totalProviders ? '' : ' is-indeterminate'}`}
                     style={
-                      serverProgressQuery.data?.totalProviders
+                      serverProgress?.totalProviders
                         ? {
-                            width: `${Math.round((serverProgressQuery.data.completedProviders / serverProgressQuery.data.totalProviders) * 100)}%`,
+                            width: `${Math.round((serverProgress.completedProviders / serverProgress.totalProviders) * 100)}%`,
                           }
                         : undefined
                     }
                   />
                 </span>
+              </div>
+            )}
+            {providerDiscoveryIsSlow && (
+              <div className="watch-server-slow" role="status">
+                <p>
+                  A busca de servidores está demorando mais que o normal. As
+                  fontes que já responderam continuam disponíveis.
+                </p>
+                <button type="button" onClick={openProviderFeedback}>
+                  Falar com a gente pelo feedback
+                </button>
               </div>
             )}
             {playingServer && (
