@@ -308,6 +308,64 @@ function matchingEpisodes(
   });
 }
 
+function matchingCachedEpisodes(
+  cachedEpisode: AnimeEpisode,
+  audio: 'sub' | 'dub',
+  number: number,
+): ReturnType<typeof matchingEpisodes> | null {
+  const providerEpisodeIds = cachedEpisode.providerEpisodeIds;
+  if (
+    !providerEpisodeIds ||
+    typeof providerEpisodeIds !== 'object' ||
+    Array.isArray(providerEpisodeIds)
+  )
+    return null;
+
+  const providerNames = Object.keys(providerEpisodeIds);
+  if (
+    !providerNames.every((provider) =>
+      /^[a-z][a-z0-9_-]{0,39}$/i.test(provider),
+    )
+  )
+    return null;
+
+  for (const provider of providerNames) {
+    const entry = providerEpisodeIds[provider];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+      return null;
+    if (
+      entry.sub !== undefined &&
+      entry.sub !== null &&
+      typeof entry.sub !== 'string'
+    )
+      return null;
+    if (
+      entry.dub !== undefined &&
+      entry.dub !== null &&
+      typeof entry.dub !== 'string'
+    )
+      return null;
+  }
+
+  const orderedNames = [
+    ...PROVIDER_PRIORITY.filter((provider) => provider in providerEpisodeIds),
+    ...providerNames.filter(
+      (provider) => !PROVIDER_PRIORITY.includes(provider),
+    ),
+  ];
+  return orderedNames.flatMap((provider) => {
+    const entry = providerEpisodeIds[provider];
+    if (!entry || !Object.hasOwn(entry, audio)) return [];
+    const id = entry[audio];
+    return [
+      {
+        provider,
+        episode: { ...(typeof id === 'string' ? { id } : {}), number },
+      },
+    ];
+  });
+}
+
 function watchPath(
   provider: string,
   animeId: string,
@@ -467,6 +525,11 @@ export const AnivexaCatalog = {
             if (!entry.subEpisodeId) entry.id = entry.dubEpisodeId;
             entry.isDubbed = true;
           }
+          entry.providerEpisodeIds ??= {};
+          entry.providerEpisodeIds[provider] ??= {};
+          if (!Object.hasOwn(entry.providerEpisodeIds[provider], audio)) {
+            entry.providerEpisodeIds[provider][audio] = episode.id ?? null;
+          }
           entry.title ??= episode.title;
           entry.description ??= episode.description;
           entry.image ??= episode.image;
@@ -483,18 +546,25 @@ export const AnivexaCatalog = {
     episodeId: string,
     signal?: AbortSignal,
     onProgress?: (progress: EpisodeServersProgress) => void,
+    cachedEpisode?: AnimeEpisode,
   ): Promise<EpisodeServer[]> {
     const startedAt = performance.now();
     const { animeId, audio, number } = parseEpisodeId(episodeId);
-    const index = await getEpisodeIndex(animeId, signal);
-    const candidates = matchingEpisodes(index, audio, number);
+    const cachedCandidates = cachedEpisode
+      ? matchingCachedEpisodes(cachedEpisode, audio, number)
+      : null;
+    const candidates =
+      cachedCandidates ??
+      matchingEpisodes(await getEpisodeIndex(animeId, signal), audio, number);
     const results: EpisodeServer[][] = candidates.map(() => []);
+    const failedProviders: string[] = [];
     let completedProviders = 0;
     onProgress?.({
       servers: [],
       completedProviders,
       totalProviders: candidates.length,
       elapsedMs: Math.round(performance.now() - startedAt),
+      failedProviders: [],
     });
 
     await Promise.all(
@@ -535,6 +605,7 @@ export const AnivexaCatalog = {
           );
         } catch (cause) {
           if (signal?.aborted) throw signal.reason ?? cause;
+          failedProviders.push(provider);
           results[candidateIndex] = [];
         } finally {
           completedProviders += 1;
@@ -548,6 +619,7 @@ export const AnivexaCatalog = {
             completedProviders,
             totalProviders: candidates.length,
             elapsedMs: Math.round(performance.now() - startedAt),
+            failedProviders: [...failedProviders],
           });
         }
       }),
@@ -563,6 +635,7 @@ export const AnivexaCatalog = {
     episodeId: string,
     serverId?: string,
     signal?: AbortSignal,
+    cachedEpisode?: AnimeEpisode,
   ): Promise<EpisodeSources> {
     const { animeId, audio, number } = parseEpisodeId(episodeId);
     const wanted = serverId?.split('|');
@@ -571,10 +644,13 @@ export const AnivexaCatalog = {
       (!/^[a-z0-9_-]+$/i.test(wanted[0]) || !/^\d+$/.test(wanted[1] ?? ''))
     )
       throw new Error('Servidor de episódio inválido.');
-    const index = await getEpisodeIndex(animeId, signal);
-    const candidates = matchingEpisodes(index, audio, number).filter(
-      ({ provider }) => !wanted || provider === wanted[0],
-    );
+    const cachedCandidates = cachedEpisode
+      ? matchingCachedEpisodes(cachedEpisode, audio, number)
+      : null;
+    const candidates = (
+      cachedCandidates ??
+      matchingEpisodes(await getEpisodeIndex(animeId, signal), audio, number)
+    ).filter(({ provider }) => !wanted || provider === wanted[0]);
     let sourceLookupFailed = false;
     for (const { provider, episode } of candidates) {
       try {

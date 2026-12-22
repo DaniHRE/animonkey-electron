@@ -2,6 +2,10 @@ export interface AnimeEpisode {
   id: string;
   subEpisodeId?: string;
   dubEpisodeId?: string;
+  providerEpisodeIds?: Record<
+    string,
+    { sub?: string | null; dub?: string | null }
+  >;
   number: number;
   title?: string;
   description?: string;
@@ -29,6 +33,7 @@ export interface EpisodeServersProgress {
   completedProviders: number;
   totalProviders: number;
   elapsedMs: number;
+  failedProviders: string[];
 }
 
 export interface EpisodeSubtitle {

@@ -754,6 +754,45 @@
   font-variant-numeric: tabular-nums;
 }
 
+.watch-server-slow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  border: 1px solid rgb(234 179 8 / 24%);
+  border-radius: 10px;
+  background: rgb(234 179 8 / 6%);
+  padding: 10px 12px;
+  color: rgb(255 255 255 / 72%);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.watch-server-slow p {
+  margin: 0;
+}
+
+.watch-server-slow button {
+  flex: 0 0 auto;
+  color: #9af0b3;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.watch-server-slow button:hover {
+  color: #c3f8d1;
+}
+
+.watch-server-slow button:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid #49d77a;
+  outline-offset: 3px;
+}
+
 .watch-loading-meter {
   display: block;
   width: 100%;

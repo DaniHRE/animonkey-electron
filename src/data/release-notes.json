@@ -1,4 +1,42 @@
 {
+  "1.4.4": {
+    "eyebrow": "HOTFIX 1.4.4",
+    "title": "Episódios e fontes mais rápidos.",
+    "summary": "O player reaproveita os dados dos episódios por provider, mostra as fontes conforme chegam e orienta você quando a busca demora mais que o normal.",
+    "highlights": [
+      {
+        "icon": "play",
+        "title": "Busca direta pelas fontes do episódio",
+        "description": "Os dados de cada provider ficam junto dos episódios em cache. Ao reproduzir, o app consulta diretamente as fontes do episódio escolhido."
+      },
+      {
+        "icon": "discover",
+        "title": "Fontes parciais sem esperar a busca inteira",
+        "description": "As fontes disponíveis aparecem enquanto os demais providers ainda respondem. Se a busca passar de 10 segundos, o player informa a demora e oferece acesso ao feedback."
+      }
+    ],
+    "githubRelease": {
+      "summary": "Animonkey 1.4.4 is a playback hotfix that persists provider-specific episode identifiers, avoids repeating the full episode-index lookup for cached episodes, and gives clearer feedback during slow provider discovery.",
+      "sections": [
+        {
+          "title": "Provider-aware episode cache",
+          "details": [
+            "Persist each provider's episode identifier separately for sub and dub entries in the existing local episode cache.",
+            "Use the cached provider mappings to request watch data and playback sources for the selected episode directly, without fetching the complete provider episode index first.",
+            "Refresh legacy cached episode lists that do not contain provider mappings while keeping their existing episode rows available. Fall back to the episode-index route when cached mappings are missing or invalid."
+          ]
+        },
+        {
+          "title": "Provider discovery feedback",
+          "details": [
+            "Keep provider results available as each request completes and retain the in-progress count while other providers are still responding.",
+            "After 10 seconds, explain that discovery is taking longer than usual and provide a direct action to open the Feedback section in Settings.",
+            "Remove the redundant text list of providers that already responded; available providers are visible in the player controls."
+          ]
+        }
+      ]
+    }
+  },
   "1.4.3": {
     "eyebrow": "HOTFIX 1.4.3",
     "title": "Mais fontes compatíveis para assistir.",
