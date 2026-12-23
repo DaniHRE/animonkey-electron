@@ -19,7 +19,7 @@
 
 O Animonkey Desktop reúne descoberta de animes e acompanhamento de uma biblioteca pessoal em um aplicativo desktop. Explore o catálogo e a agenda do AniList, mantenha sua biblioteca neste dispositivo e use o runtime da Anivexa para localizar fontes de episódios compatíveis com o Vidstack.
 
-> **Estado do lançamento:** a versão 1.0 está em preparação. Windows x64 é o primeiro alvo de distribuição; ainda não há instalador público. O suporte a outras plataformas de lançamento não foi confirmado.
+> **Estado do lançamento:** Animonkey 1.4.4 é a versão mais recente publicada. O instalador para Windows x64 está disponível na página de [releases do GitHub](https://github.com/DaniHRE/animonkey-electron/releases/latest).
 
 ## Página inicial
 
@@ -45,7 +45,7 @@ A reprodução depende do episódio, do provider e da fonte disponíveis no mome
 
 ## Executar a partir do código-fonte
 
-Ainda não há instalador público. Para iniciar o aplicativo em desenvolvimento, instale [Node.js 26.x](https://nodejs.org/) e pnpm 10.33.3 e execute:
+Para iniciar o aplicativo em desenvolvimento a partir do código-fonte, instale [Node.js 26.x](https://nodejs.org/) e pnpm 10.33.3 e execute:
 
 ```sh
 pnpm install

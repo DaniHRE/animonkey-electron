@@ -19,7 +19,7 @@
 
 Animonkey Desktop brings anime discovery and personal watch tracking into a desktop app. Explore the AniList catalog and schedule, keep your library on this device, and use the bundled Anivexa runtime to find episode sources supported by Vidstack.
 
-> **Release status:** Version 1.1.0 is prepared as a local release candidate. Windows x64 is the initial distribution target; there is no public installer yet.
+> **Release status:** Animonkey 1.4.4 is the latest published release. The Windows x64 installer is available from the [GitHub Releases page](https://github.com/DaniHRE/animonkey-electron/releases/latest).
 
 ## Home
 
@@ -45,7 +45,7 @@ Playback depends on the episode, provider, and stream currently available. The a
 
 ## Run from source
 
-There is no public installer yet. To start the development app, install [Node.js 26.x](https://nodejs.org/) and pnpm 10.33.3, then run:
+To start the development app from source, install [Node.js 26.x](https://nodejs.org/) and pnpm 10.33.3, then run:
 
 ```sh
 pnpm install
